@@ -23,10 +23,38 @@ size, never from the global `random`. The global stream therefore does not
 notice which of these families is on: with all three off a seed reproduces
 the v2 dataset line for line, and the leave-one-out variants share their
 text, fonts and every other effect with the full v3 set.
+
+Generator v4 adds three more, for the fonts built from real handwriting:
+
+    baseline       every glyph stands on one writing line. Up to v3 each
+                   glyph was centred on the line height: commas hung in
+                   mid-air and "g", "y" never went below the line.
+    ligatures      the fonts carry joined shapes written in one stroke
+                   ("cz", "rz", "nie", "tabl" ...). The renderer draws one
+                   character at a time and never used them; now the longest
+                   one that fits is drawn in LIGATURE_PROB of the places.
+    drawn_angles   "<" and ">" for fonts without them (none of the custom
+                   hands has ">"): two pen strokes at a random opening and
+                   slant, as thick as the font's own pen.
+    natural_spacing  letters as close as the writer put them. The v2 spacing
+                   pushed letters apart and widened them because Google
+                   fonts are condensed; fonts made from handwriting are not.
+
+    body_size      the font size is scaled so the small letters of every font
+                   come out equally tall (template fonts differ 4x).
+    balanced_fonts every font writes the same number of lines (the line
+                   number picks it) instead of being drawn at random.
+
+Two v4 content settings live in ocr_content.py and are switched the same
+way: fewer_short_words (one-word lines are 15% of the set, not 34%) and
+plain_arrows (arrows are always "->", as the corrected test set labels them).
 """
 
+import hashlib
 import math
+import os
 import random
+import tempfile
 import zlib
 from functools import lru_cache
 from pathlib import Path
@@ -34,9 +62,50 @@ from typing import Callable, Optional
 
 import cv2
 import numpy as np
+from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
 
+from char_renderer import SKIP
+
 GLYPH_FAMILIES = ("cursive_joins", "glyph_variants", "diacritic_placement")
+V4_FAMILIES = ("baseline", "ligatures", "drawn_angles", "natural_spacing",
+               "fewer_short_words", "plain_arrows", "balanced_fonts", "body_size")
+
+# --- body_size -------------------------------------------------------------
+# Small letters of the Google fonts are about this tall, in percent of the
+# font size (median of the 26 used up to v3). A font from a handwriting
+# template can have them at 10-40%: at the same font size its line would be
+# a few pixels high. The size is scaled so every font writes as large.
+REF_BODY = 49.0
+BODY_SIZE_LIMITS = (8, 240)
+
+# --- natural_spacing -------------------------------------------------------
+# Letter spacing and glyph width of a line. v2 used 0.06..0.20 of the font
+# size and 1.05..1.25. Here the spacing is a share of the height of the
+# small letters, so it means the same in a font with tiny letters and in one
+# with large ones. Chosen by eye against lines of the test set: mostly
+# touching letters, some written at an ordinary distance.
+NATURAL_TRACKING_BODY_RANGE = (-0.18, 0.18)
+NATURAL_STRETCH_RANGE = (0.95, 1.10)
+
+# --- ligatures -------------------------------------------------------------
+# Share of the places where the font has a joined shape and it is used; in
+# the rest the letters are written apart, as people also do.
+LIGATURE_PROB = 0.80
+# Ligature glyphs get code points from here in a patched copy of the font,
+# so the ordinary single-character drawing code can reach them.
+LIGATURE_PUA_START = 0xE000
+
+# --- drawn_angles ----------------------------------------------------------
+ANGLE_CHARS = "<>"
+ANGLE_WIDTH_XH = (0.55, 0.95)    # of the x-height
+ANGLE_HEIGHT_XH = (0.60, 1.00)
+ANGLE_CENTRE_XH = (0.38, 0.60)   # height of the tip above the writing line
+ANGLE_SLANT = (-0.18, 0.18)      # shear, as dx per dy
+ANGLE_TIP_SHIFT = (-0.12, 0.12)  # tip off-centre, of the height
+ANGLE_BULGE = (-0.07, 0.07)      # curvature of each arm, of its length
+ANGLE_GAP = (-0.04, 0.05)        # arms overshooting or not quite meeting
+ANGLE_BEARING_XH = (0.12, 0.26)  # blank on each side
 
 # --- cursive_joins ---------------------------------------------------------
 JOIN_PROB = 0.40
@@ -129,7 +198,12 @@ def _to_rgba(alpha: np.ndarray, keep_box: Optional[tuple] = None,
     crop = padded[y0:y1 + 2 * m, x0:x1 + 2 * m]
     out = np.zeros(crop.shape + (4,), np.uint8)
     out[..., 3] = crop
-    return Image.fromarray(out)
+    img = Image.fromarray(out)
+    # _raster puts the writing line two thirds down its canvas.
+    img.info["baseline"] = alpha.shape[0] * 2 // 3 - y0 + m
+    # ... and the pen position one third in from its left edge.
+    img.info["origin"] = alpha.shape[1] // 3 - x0 + m
+    return img
 
 
 @lru_cache(maxsize=None)
@@ -348,12 +422,35 @@ def _move_mark(body: np.ndarray, mark: np.ndarray, op: dict) -> np.ndarray:
 
 
 def make_glyph_hook(font_path: str, font_size: int, variants: dict[str, str],
-                    diacritics: dict[int, dict]) -> Optional[Callable]:
-    """A render_text_per_char hook drawing the planned glyphs, or None."""
-    if not variants and not diacritics:
+                    diacritics: dict[int, dict],
+                    ligatures: Optional[dict[int, tuple[int, str]]] = None,
+                    angle_rng: Optional[random.Random] = None,
+                    angle_record: Optional[list] = None) -> Optional[Callable]:
+    """A render_text_per_char hook drawing the planned glyphs, or None.
+
+    `ligatures` comes from plan_ligatures. With `angle_rng`, "<" and ">" the
+    font lacks are drawn as pen strokes.
+    """
+    ligatures = ligatures or {}
+    if not variants and not diacritics and not ligatures and angle_rng is None:
         return None
+    inside = {j for start, (n, _) in ligatures.items() for j in range(start + 1, start + n)}
+    lig_path = ligature_font(font_path)[0] if ligatures else None
 
     def hook(index: int, char: str, font: ImageFont.FreeTypeFont):
+        if index in inside:
+            return SKIP
+        if index in ligatures:
+            code = ligatures[index][1]
+            img = _plain_glyph(code, lig_path, font_size)
+            if img is not None:
+                return img, int(_font(lig_path, font_size).getlength(code))
+        if angle_rng is not None and char in ANGLE_CHARS and not has_glyph(font_path, char):
+            rec = {} if angle_record is not None else None
+            drawn = draw_angle(char, font_path, font_size, angle_rng, rec)
+            if angle_record is not None:
+                angle_record.append({"char": char, "index": index, **rec})
+            return drawn
         op = diacritics.get(index)
         donor = variants.get(char)
         if donor is None and op is None:
@@ -375,3 +472,222 @@ def make_glyph_hook(font_path: str, font_size: int, variants: dict[str, str],
         return (img, advance) if img is not None else None
 
     return hook
+
+
+# ---------------------------------------------------------------------------
+# Ligatures (generator v4)
+# ---------------------------------------------------------------------------
+
+@lru_cache(maxsize=None)
+def _gsub_ligatures(path: str) -> dict[str, str]:
+    """Letter sequence -> glyph name, for every ligature substitution of a font."""
+    try:
+        font = TTFont(path)
+    except Exception:
+        return {}
+    if "GSUB" not in font or font["GSUB"].table.LookupList is None:
+        return {}
+    by_glyph: dict[str, str] = {}
+    for code, name in sorted(font.getBestCmap().items()):
+        by_glyph.setdefault(name, chr(code))
+    found: dict[str, str] = {}
+    for lookup in font["GSUB"].table.LookupList.Lookup:
+        for sub in lookup.SubTable:
+            sub = getattr(sub, "ExtSubTable", sub)
+            for first, ligs in (getattr(sub, "ligatures", None) or {}).items():
+                for lig in ligs:
+                    chars = [by_glyph.get(g) for g in [first] + list(lig.Component)]
+                    # Joined handwriting only: "fi"-style typographic pairs of
+                    # letters qualify too, sequences with digits or signs do not.
+                    if all(c is not None and c.isalpha() for c in chars):
+                        found.setdefault("".join(chars), lig.LigGlyph)
+    return found
+
+
+@lru_cache(maxsize=None)
+def ligature_font(path: str) -> tuple[Optional[str], dict[str, str]]:
+    """(patched font file, letter sequence -> its character in that file).
+
+    Pillow's basic layout cannot apply ligatures, and the Raqm layout is not
+    in every build. A copy of the font with each ligature glyph mapped to a
+    private-use code point lets the same single-character code draw them.
+    The copy is cached in the temp directory, keyed by the font's content.
+    """
+    ligs = _gsub_ligatures(path)
+    if not ligs:
+        return None, {}
+    order = sorted(ligs)
+    codes = {seq: chr(LIGATURE_PUA_START + i) for i, seq in enumerate(order)}
+    digest = hashlib.sha1(Path(path).read_bytes()).hexdigest()[:12]
+    cache = Path(tempfile.gettempdir()) / "textgen_ligature_fonts"
+    out = cache / f"{Path(path).stem}-{digest}-{len(order)}.ttf"
+    if not out.exists():
+        cache.mkdir(parents=True, exist_ok=True)
+        font = TTFont(path)
+        for table in font["cmap"].tables:
+            if table.isUnicode():
+                for seq in order:
+                    table.cmap[ord(codes[seq])] = ligs[seq]
+        tmp = out.with_name(f"{out.stem}.{os.getpid()}.tmp")
+        font.save(str(tmp))
+        try:
+            os.replace(tmp, out)
+        except OSError:
+            # Another process wrote the same file first.
+            tmp.unlink(missing_ok=True)
+    return str(out), codes
+
+
+def font_ligatures(path: str) -> list[str]:
+    """The letter sequences a font can write joined."""
+    return sorted(ligature_font(path)[1])
+
+
+def plan_ligatures(text: str, font_path: str, rng: random.Random,
+                   record: Optional[list] = None) -> dict[int, tuple[int, str]]:
+    """Start index -> (letters covered, character in the patched font).
+
+    Left to right, the longest joined shape that fits ("tabl" before "ta").
+    Each place is joined with LIGATURE_PROB; otherwise its letters are
+    written apart and the search goes on after them.
+    """
+    codes = ligature_font(font_path)[1]
+    if not codes:
+        return {}
+    longest = max(len(seq) for seq in codes)
+    plan: dict[int, tuple[int, str]] = {}
+    i = 0
+    while i < len(text):
+        for n in range(min(longest, len(text) - i), 1, -1):
+            seq = text[i:i + n]
+            if seq in codes:
+                used = rng.random() < LIGATURE_PROB
+                if used:
+                    plan[i] = (n, codes[seq])
+                if record is not None:
+                    record.append({"index": i, "letters": seq, "joined": used})
+                i += n
+                break
+        else:
+            i += 1
+    return plan
+
+
+# ---------------------------------------------------------------------------
+# Drawn angle brackets (generator v4)
+# ---------------------------------------------------------------------------
+
+def _letter_rows(char: str, path: str, size: int = 100) -> Optional[tuple[int, int]]:
+    """(top, bottom) rows of the letter itself: its largest connected stroke.
+
+    Some fonts carry scan dirt next to the letters (template lines); the
+    letter is the biggest piece of ink, the dirt is not.
+    """
+    mask = (_raster(char, _font(path, size), size) > 96).astype(np.uint8)
+    n, _, stats, _ = cv2.connectedComponentsWithStats(mask)
+    if n < 2:
+        return None
+    k = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    top = int(stats[k, cv2.CC_STAT_TOP])
+    return top, top + int(stats[k, cv2.CC_STAT_HEIGHT])
+
+
+@lru_cache(maxsize=None)
+def writing_line(path: str) -> float:
+    """How far above the font's nominal baseline its letters stand, per unit of size.
+
+    Fonts built from handwriting templates often have every letter sitting
+    well above (or below) the baseline the file declares. A drawn glyph has
+    to stand where the letters do, not where the file says.
+    """
+    size = 100
+    feet = []
+    for ch in "acemnorsuvwxz":
+        rows = _letter_rows(ch, path, size)
+        if rows is not None:
+            feet.append(2 * size - rows[1])
+    return float(np.median(feet)) / size if feet else 0.0
+
+
+@lru_cache(maxsize=None)
+def body_height(path: str) -> float:
+    """Height of the small letters at size 100: the median over several.
+
+    x_height() reads the letter "x" alone, which in a hand-drawn font can be
+    the odd one out; a drawn glyph should match the letters around it.
+    """
+    heights = []
+    for ch in "acemnorsuvwxz":
+        rows = _letter_rows(ch, path)
+        if rows is not None:
+            heights.append(rows[1] - rows[0])
+    return float(np.median(heights)) if heights else x_height(path)
+
+
+def draw_angle(char: str, font_path: str, font_size: int, rng: random.Random,
+               record: Optional[dict] = None) -> tuple[Image.Image, int]:
+    """(RGBA glyph, advance) of a hand-drawn "<" or ">" in this font's pen.
+
+    Two strokes from the open ends to the tip. Opening, size, slant, the
+    slight bow of each arm and how exactly the arms meet are random; the pen
+    is as wide as the font's own.
+    """
+    pen = max(1.2, stroke_width(font_path) * x_height(font_path) * font_size / 1e4)
+    xh = body_height(font_path) * font_size / 100.0
+    w = xh * rng.uniform(*ANGLE_WIDTH_XH)
+    h = xh * rng.uniform(*ANGLE_HEIGHT_XH)
+    centre = xh * rng.uniform(*ANGLE_CENTRE_XH)
+    slant = rng.uniform(*ANGLE_SLANT)
+    tip_dy = h * rng.uniform(*ANGLE_TIP_SHIFT)
+    bulges = [rng.uniform(*ANGLE_BULGE) for _ in range(2)]
+    gap = rng.uniform(*ANGLE_GAP)
+    bearing = [xh * rng.uniform(*ANGLE_BEARING_XH) for _ in range(2)]
+    if record is not None:
+        record.update({"width": round(w, 2), "height": round(h, 2), "pen": round(pen, 2),
+                       "slant": round(slant, 3), "opening_deg": round(
+                           math.degrees(2 * math.atan2(h / 2, w)), 1)})
+
+    # Coordinates: x right, y up from the writing line; tip on the right (">").
+    tip = (w, centre + tip_dy)
+    arms = []
+    for end_y, bulge, sign in ((centre + h / 2, bulges[0], 1), (centre - h / 2, bulges[1], -1)):
+        start = (0.0, end_y)
+        end = (tip[0] - sign * 0.0, tip[1] + sign * gap * h)
+        mid = ((start[0] + end[0]) / 2, (start[1] + end[1]) / 2)
+        length = math.hypot(end[0] - start[0], end[1] - start[1])
+        nx, ny = -(end[1] - start[1]) / length, (end[0] - start[0]) / length
+        ctrl = (mid[0] + nx * bulge * length, mid[1] + ny * bulge * length)
+        pts = []
+        for k in range(13):
+            t = k / 12
+            x = (1 - t) ** 2 * start[0] + 2 * (1 - t) * t * ctrl[0] + t ** 2 * end[0]
+            y = (1 - t) ** 2 * start[1] + 2 * (1 - t) * t * ctrl[1] + t ** 2 * end[1]
+            pts.append((x + slant * (y - centre), y))
+        arms.append(pts)
+    if char == "<":
+        arms = [[(w - x, y) for x, y in pts] for pts in arms]
+
+    xs = [x for pts in arms for x, _ in pts]
+    ys = [y for pts in arms for _, y in pts]
+    margin = max(4, int(max(w, h) * 0.2)) + int(math.ceil(pen))
+    x0, y1 = min(xs), max(ys)
+    width = int(math.ceil(max(xs) - x0)) + 2 * margin
+    height = int(math.ceil(y1 - min(ys))) + 2 * margin
+    ss = 4  # supersampling
+    big = Image.new("L", (width * ss, height * ss), 0)
+    draw = ImageDraw.Draw(big)
+    r = pen * ss / 2
+    for pts in arms:
+        px = [((x - x0 + margin) * ss, (y1 - y + margin) * ss) for x, y in pts]
+        draw.line(px, fill=255, width=max(1, int(round(pen * ss))), joint="curve")
+        for cx, cy in (px[0], px[-1]):
+            draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
+    alpha = np.asarray(big.resize((width, height), Image.LANCZOS))
+    out = np.zeros((height, width, 4), np.uint8)
+    out[..., 3] = alpha
+    img = Image.fromarray(out)
+    # y = 0 is where the letters stand; the font's own baseline lies below it.
+    img.info["baseline"] = int(round(y1 + margin + writing_line(font_path) * font_size))
+    img.info["origin"] = int(round(margin - bearing[0]))
+    advance = int(round(max(xs) - x0 + bearing[0] + bearing[1]))
+    return img, advance

@@ -39,10 +39,17 @@ GROUP_C = "morphology,elastic,phone_photo"
 # Generator v3 glyph families. Off in every v2 variant, so those keep
 # reproducing the datasets that were trained on.
 GLYPHS = "cursive_joins,glyph_variants,diacritic_placement"
+# Generator v4 families (common baseline, ligatures, drawn "<" ">"). Off in
+# every v2 and v3 variant for the same reason.
+V4 = "baseline,ligatures,drawn_angles,natural_spacing,fewer_short_words,plain_arrows,balanced_fonts,body_size"
 
 
 def _v2(disable: str) -> str:
-    return ",".join(x for x in (disable, GLYPHS) if x)
+    return ",".join(x for x in (disable, GLYPHS, V4) if x)
+
+
+def _v3(disable: str) -> str:
+    return ",".join(x for x in (disable, V4) if x)
 
 # name -> (count, seed, --disable value, note)
 VARIANTS: dict[str, tuple[int, int, str, str]] = {
@@ -74,13 +81,24 @@ for _fam in FAMILIES:
 # content, but not v2_200k's lines.
 GLYPH_FAMILIES = tuple(GLYPHS.split(","))
 LINE_SEEDS = {"v3_base_200k", "v3_200k"}
-VARIANTS["v3_base_200k"] = (200_000, 2031, GLYPHS,
+VARIANTS["v3_base_200k"] = (200_000, 2031, _v3(GLYPHS),
                             "generator v3 pilot: odniesienie, v2 bez rodzin glifow (line seeds)")
-VARIANTS["v3_200k"] = (200_000, 2031, "",
+VARIANTS["v3_200k"] = (200_000, 2031, _v3(""),
                        "generator v3 pilot: v2 + cursive_joins, glyph_variants, diacritic_placement")
 for _fam in GLYPH_FAMILIES:
-    VARIANTS[f"v3_no_{_fam}_200k"] = (200_000, 2031, _fam, f"generator v3 pilot: bez {_fam}")
+    VARIANTS[f"v3_no_{_fam}_200k"] = (200_000, 2031, _v3(_fam), f"generator v3 pilot: bez {_fam}")
     LINE_SEEDS.add(f"v3_no_{_fam}_200k")
+# Generator v4 (2026-11): the final set. Only the fonts made from real
+# handwriting (resources/fonts_v4, see scripts/build_v4_fonts.py), every
+# v4 family on, and without the families that measured as no help: the
+# letter variants of v3 and the three image degradations of v2.
+V4_OFF = "glyph_variants,morphology,elastic,phone_photo"
+VARIANTS["v4_200k"] = (200_000, 2032, V4_OFF,
+                       "generator v4: 50 fontow odrecznych, ligatury, linia pisma, "
+                       "naturalne odstepy, rowna wysokosc liter, rysowane < >, 15% krotkich slow, strzalki ->")
+LINE_SEEDS.add("v4_200k")
+# name -> font directory, for sets that do not use resources/fonts.
+FONT_DIRS = {"v4_200k": "resources/fonts_v4"}
 # --only accepts these names as shorthands for a whole round.
 SETS = {
     "grupy": ["v2_800k", "v2_200k", "noA_200k", "noB_200k", "noC_200k"],
@@ -142,6 +160,8 @@ def generator_cmd(name: str, out: Path, count: int, registry) -> list[str]:
         cmd += ["--disable", disable]
     if name in LINE_SEEDS:
         cmd += ["--line-seeds"]
+    if name in FONT_DIRS:
+        cmd += ["--font-dir", FONT_DIRS[name]]
     if registry:
         cmd += ["--registry", registry]
     return cmd

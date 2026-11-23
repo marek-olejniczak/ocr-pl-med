@@ -62,12 +62,15 @@ from line_effects import (
 import line_glyphs
 from line_glyphs import (
     GLYPH_FAMILIES,
+    V4_FAMILIES,
     family_rng,
     make_glyph_hook,
     plan_diacritics,
     plan_joins,
+    plan_ligatures,
     plan_variants,
 )
+import ocr_content
 from ocr_content import CONTENT_FAMILIES, LinePools, generate_line_content
 from renderer import find_fonts
 from transforms import AugmentConfig, WordStyle
@@ -75,7 +78,7 @@ from vocabulary import Vocabulary
 
 # Every switchable behaviour, by name. `--disable` takes any subset; the
 # ablation study turns them off one at a time.
-ALL_FAMILIES = CONTENT_FAMILIES + IMAGE_FAMILIES + GLYPH_FAMILIES
+ALL_FAMILIES = CONTENT_FAMILIES + IMAGE_FAMILIES + GLYPH_FAMILIES + V4_FAMILIES
 # The generator v2 families. The robustness and validation sets were built
 # from these and stay reproducible by passing them as `enabled`.
 V2_FAMILIES = CONTENT_FAMILIES + IMAGE_FAMILIES
@@ -140,6 +143,20 @@ def parse_args() -> argparse.Namespace:
              "which should not append rows to the repo's registry.",
     )
     return parser.parse_args()
+
+
+def balanced_font(fonts: list[str], seed: int, index: int) -> str:
+    """The font of line `index` when every font gets the same share.
+
+    Lines are taken in blocks of len(fonts); inside a block each font is used
+    once, in an order shuffled from (seed, block). The choice depends only on
+    the line number, so a set rendered in parallel pieces comes out the same.
+    """
+    ordered = sorted(fonts)
+    block, slot = divmod(index, len(ordered))
+    order = random.Random(zlib.crc32(f"{seed}|fonts|{block}".encode())).sample(
+        range(len(ordered)), len(ordered))
+    return ordered[order[slot]]
 
 
 def line_seed(seed: int, index: int, attempt: int) -> int:
@@ -249,18 +266,31 @@ def prepare_line(
     config: AugmentConfig,
     pools: LinePools | None,
     enabled: set[str],
+    font: str | None = None,
 ) -> dict | None:
     """Pick the hand, ink and words for one line and render the ink.
+
+    `font` fixes the font (balanced_fonts); otherwise one is drawn at random.
 
     Everything up to, but not including, the paper: the result can be laid
     onto any number of canvases. The robustness set uses that to show one
     line under many conditions; render_line lays it down once.
     Returns None when no text fits.
     """
-    font_path = random.choice(fonts)
+    font_path = font or random.choice(fonts)
     font_size = random.randint(*FORM_FONT_SIZE_RANGE)
+    nominal_size = font_size
+    if "body_size" in enabled:
+        lo, hi = line_glyphs.BODY_SIZE_LIMITS
+        font_size = max(lo, min(hi, round(
+            font_size * line_glyphs.REF_BODY / line_glyphs.body_height(font_path))))
     style = WordStyle.random(config.char)
     style.do_thicken = False
+    if "natural_spacing" in enabled:
+        # A share of the small letters' height, stored as a share of the size.
+        style.tracking_ratio = (random.uniform(*line_glyphs.NATURAL_TRACKING_BODY_RANGE)
+                                * line_glyphs.body_height(font_path) / 100.0)
+        style.x_stretch = random.uniform(*line_glyphs.NATURAL_STRETCH_RANGE)
 
     base_ink = random.choice([INK_BLACK, INK_BLUE])
     ink = tuple(max(0, min(255, c + random.randint(-8, 8))) for c in base_ink)
@@ -279,7 +309,8 @@ def prepare_line(
     # line) is the same whichever of them are on.
     key = f"{text}|{Path(font_path).name}|{font_size}|{target_width}"
     render_style, kern = style, None
-    glyphs: dict = {"joins": None, "variants": None, "diacritics": None}
+    glyphs: dict = {"joins": None, "variants": None, "diacritics": None,
+                    "ligatures": None, "angles": None, "baseline": "baseline" in enabled}
     if "cursive_joins" in enabled:
         record: dict = {}
         plan = plan_joins(text, font_size, family_rng("cursive_joins", key), record)
@@ -297,14 +328,30 @@ def prepare_line(
         ops: list = []
         diacritics = plan_diacritics(text, family_rng("diacritic_placement", key), ops)
         glyphs["diacritics"] = ops or None
+    # Generator v4. A ligature is one shape written in one go: a mark on a
+    # letter inside it stays where the writer put it.
+    ligatures: dict = {}
+    if "ligatures" in enabled:
+        joined: list = []
+        ligatures = plan_ligatures(text, font_path, family_rng("ligatures", key), joined)
+        glyphs["ligatures"] = joined or None
+        covered = {j for start, (n, _) in ligatures.items() for j in range(start, start + n)}
+        if covered & set(diacritics):
+            diacritics = {i: op for i, op in diacritics.items() if i not in covered}
+            glyphs["diacritics"] = [o for o in glyphs["diacritics"] if o["index"] not in covered] or None
+    angle_rng = family_rng("drawn_angles", key) if "drawn_angles" in enabled else None
+    angles: list = []
 
     from char_renderer import render_text_per_char
 
     text_img, _ = render_text_per_char(
         text, font_path, font_size, padding=2, config=config, word_style=render_style,
-        glyph_hook=make_glyph_hook(font_path, font_size, variants, diacritics),
+        glyph_hook=make_glyph_hook(font_path, font_size, variants, diacritics,
+                                   ligatures, angle_rng, angles),
         kern_hook=kern,
+        baseline="baseline" in enabled,
     )
+    glyphs["angles"] = angles or None
     pen_fade = random.random() < PEN_FADE_PROB
     if pen_fade:
         text_img = apply_pen_fade(text_img)
@@ -322,7 +369,8 @@ def prepare_line(
     ]
     left, top, right, bottom = margins
     return {
-        "font_path": font_path, "font_size": font_size, "style": style, "ink": ink,
+        "font_path": font_path, "font_size": font_size, "nominal_size": nominal_size,
+        "style": style, "ink": ink,
         "text": text, "kind": kind, "content": content, "pen_fade": pen_fade,
         "text_img": text_img, "mask": mask, "margins": margins,
         "left": left, "top": top,
@@ -361,6 +409,9 @@ def line_meta(base: dict) -> dict:
         "joins_params": base["glyphs"]["joins"],
         "variant_params": base["glyphs"]["variants"],
         "diacritic_params": base["glyphs"]["diacritics"],
+        "ligature_params": base["glyphs"]["ligatures"],
+        "angle_params": base["glyphs"]["angles"],
+        "baseline": base["glyphs"]["baseline"],
     }
 
 
@@ -372,6 +423,7 @@ def render_line(
     pools: LinePools | None = None,
     enabled: set[str] | None = None,
     line_seed: int | None = None,
+    font: str | None = None,
 ) -> tuple[Image.Image, str, dict]:
     """Render one handwritten line on paper. Returns (image, text, metadata).
 
@@ -396,7 +448,7 @@ def render_line(
             random.seed(seed_stage)
             np.random.seed(seed_stage)
 
-    base = prepare_line(vocab, fonts, config, pools, enabled)
+    base = prepare_line(vocab, fonts, config, pools, enabled, font=font)
     if base is None:
         return None, "", {}
     stage("paper")
@@ -419,7 +471,7 @@ def render_line(
             word_source = pools.word if pools else (lambda: random.choice(["kość", "staw", "mięsień"]))
             neighbours = intrude_neighbour_glyphs(
                 canvas, ink, base["font_path"], base["font_size"], config, base["style"],
-                word_source, record=neighbour_params)
+                word_source, record=neighbour_params, depth_size=base["nominal_size"])
     elif random.random() < NEIGHBOUR_BLEED_PROB:
         bleed_neighbour(canvas, ink)
         neighbours = ["strokes"]
@@ -508,6 +560,9 @@ def main() -> None:
     line_seeds = args.line_seeds
     if line_seeds and args.seed is None:
         sys.exit("--line-seeds needs --seed")
+    balanced = "balanced_fonts" in enabled
+    if balanced and args.seed is None:
+        sys.exit("balanced_fonts needs --seed (or --disable balanced_fonts)")
     if args.start_index and not line_seeds:
         sys.exit("--start-index needs --line-seeds (otherwise pieces repeat lines)")
     index = args.start_index
@@ -521,7 +576,8 @@ def main() -> None:
                 is_val = random.Random(s ^ 0x5EED).random() < args.val_frac
             image, text, meta = render_line(
                 vocab, fonts, config, apply_scan, pools=pools, enabled=enabled,
-                line_seed=s if line_seeds else None)
+                line_seed=s if line_seeds else None,
+                font=balanced_font(fonts, args.seed, index) if balanced else None)
             if image is None:
                 attempt += 1
                 skipped += 1
@@ -601,6 +657,17 @@ def main() -> None:
     card["augmentations"]["join_prob"] = line_glyphs.JOIN_PROB
     card["augmentations"]["variant_prob"] = line_glyphs.VARIANT_PROB
     card["augmentations"]["diacritic_prob"] = line_glyphs.DIACRITIC_PROB
+    card["augmentations"]["ligature_prob"] = line_glyphs.LIGATURE_PROB
+    card["augmentations"]["balanced_fonts"] = balanced
+    if "body_size" in enabled:
+        card["augmentations"]["ref_body_percent"] = line_glyphs.REF_BODY
+    if "natural_spacing" in enabled:
+        card["augmentations"]["tracking_body_range"] = list(line_glyphs.NATURAL_TRACKING_BODY_RANGE)
+        card["augmentations"]["x_stretch_range"] = list(line_glyphs.NATURAL_STRETCH_RANGE)
+    if "fewer_short_words" in enabled:
+        card["augmentations"]["short_word_share"] = ocr_content.SHORT_WORD_SHARE_V4
+    if "plain_arrows" in enabled:
+        card["augmentations"]["arrows"] = ocr_content.ARROWS_V4
     card_path = write_card(output_dir, card)
     if args.registry != "none":
         registry_path = (

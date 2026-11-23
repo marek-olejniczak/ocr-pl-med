@@ -1,0 +1,143 @@
+{
+ "Jakub_19": {
+  "built": [
+   "-"
+  ],
+  "cleaned": {},
+  "widths": []
+ },
+ "Jakub_23": {
+  "built": [
+   "ż",
+   "Ż"
+  ],
+  "cleaned": {},
+  "widths": []
+ },
+ "Jakub_4": {
+  "built": [
+   "ż",
+   "Ż"
+  ],
+  "cleaned": {},
+  "widths": []
+ },
+ "Jakub_8": {
+  "built": [
+   ":",
+   ";"
+  ],
+  "cleaned": {},
+  "widths": []
+ },
+ "Marek_3": {
+  "built": [],
+  "cleaned": {},
+  "widths": [
+   "ń"
+  ]
+ },
+ "Marek_4": {
+  "built": [],
+  "cleaned": {},
+  "widths": [
+   "?",
+   "O",
+   "ś",
+   "ż",
+   "t_o.liga"
+  ]
+ },
+ "Marek_5": {
+  "built": [],
+  "cleaned": {},
+  "widths": [
+   "%",
+   "d_zdotaccent.liga",
+   "m_g.liga",
+   "e_m.liga",
+   "oacute_w.liga",
+   "e_j.liga"
+  ]
+ },
+ "Marek_6": {
+  "built": [],
+  "cleaned": {},
+  "widths": [
+   "d_o.liga"
+  ]
+ },
+ "Marek_7": {
+  "built": [],
+  "cleaned": {},
+  "widths": [
+   ")",
+   "d_z.liga",
+   "d_zdotaccent.liga",
+   "w_a.liga"
+  ]
+ },
+ "Pokladowski_3": {
+  "built": [],
+  "cleaned": {},
+  "widths": [
+   "="
+  ]
+ },
+ "Pokladowski_4": {
+  "built": [],
+  "cleaned": {},
+  "widths": [
+   "z_e.liga",
+   "d_zacute.liga"
+  ]
+ },
+ "Pokladowski_7": {
+  "built": [],
+  "cleaned": {},
+  "widths": [
+   ";"
+  ]
+ },
+ "Tomasz_2": {
+  "built": [],
+  "cleaned": {},
+  "widths": [
+   "c_h.liga",
+   "d_zdotaccent.liga"
+  ]
+ },
+ "Tomasz_3": {
+  "built": [],
+  "cleaned": {},
+  "widths": [
+   "c_i.liga",
+   "c_z.liga"
+  ]
+ },
+ "Tomasz_4": {
+  "built": [],
+  "cleaned": {},
+  "widths": [
+   "d_o.liga",
+   "d_z.liga"
+  ]
+ },
+ "Tomasz_6": {
+  "built": [],
+  "cleaned": {},
+  "widths": [
+   "n"
+  ]
+ },
+ "Tomek_2": {
+  "built": [
+   ","
+  ],
+  "cleaned": {},
+  "widths": [
+   "!",
+   "j"
+  ]
+ }
+}

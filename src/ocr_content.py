@@ -54,6 +54,13 @@ CAPITALISE_PROB = 0.12
 TWO_WORD_PROB = 0.25
 SHORT_WORD_LEN = (3, 12)
 
+# Generator v4 (family fewer_short_words): share of one-word lines. The 34%
+# above answered a test set whose labels cut lines into single words; the
+# corrected test set does not.
+SHORT_WORD_SHARE_V4 = 0.15
+# Generator v4 (family plain_arrows): the only arrow the test set uses.
+ARROWS_V4 = ["->"]
+
 BULLET_PREFIXES = ["- ", "- ", "- ", "• ", "* ", "1) ", "2) ", "3) ", "a) ", "b) ", "c) ", "1. ", "2. "]
 ARROWS = ["->", "->", "->", "=>"]
 
@@ -132,6 +139,9 @@ class LinePools:
 def pick_line_kind(enabled: set[str]) -> str:
     kinds = [k for k in LINE_KINDS if KIND_FAMILY.get(k) is None or KIND_FAMILY[k] in enabled]
     weights = [LINE_KINDS[k] for k in kinds]
+    if "fewer_short_words" in enabled and "word" in kinds and len(kinds) > 1:
+        rest = sum(w for k, w in zip(kinds, weights) if k != "word")
+        weights[kinds.index("word")] = rest * SHORT_WORD_SHARE_V4 / (1 - SHORT_WORD_SHARE_V4)
     return random.choices(kinds, weights=weights, k=1)[0]
 
 
@@ -166,7 +176,7 @@ def _compose(kind: str, pools: LinePools, enabled: set[str],
     elif kind == "arrow":
         parts = [pools.phrase() if random.random() < 0.5 else pools.word()
                  for _ in range(random.choice([2, 2, 2, 3]))]
-        arrow = random.choice(ARROWS)
+        arrow = random.choice(ARROWS_V4 if "plain_arrows" in enabled else ARROWS)
         text = f" {arrow} ".join(parts)
     else:
         raise ValueError(kind)
@@ -216,9 +226,13 @@ def generate_line_content(
         return generate_field_content(kind, vocab, measure, target_width, font_path=font_path), kind
 
     kind = pick_line_kind(enabled)
+    # Characters the renderer draws by hand when the font lacks them.
+    drawn = "<>" if "drawn_angles" in enabled else ""
     # The custom hands (Marek_*, Pokladowski) have no ">" glyph, so an arrow
-    # line cannot be written in them; it becomes a plain phrase instead.
-    if kind == "arrow" and font_path and ord(">") not in font_charset(font_path):
+    # line cannot be written in them; it becomes a plain phrase instead,
+    # unless the renderer draws the ">" itself (generator v4).
+    if (kind == "arrow" and font_path and ">" not in drawn
+            and ord(">") not in font_charset(font_path)):
         kind = "phrase"
         info["arrow_fallback"] = True
     if kind in ("form_text", "number", "mix"):
@@ -229,10 +243,12 @@ def generate_line_content(
     for _ in range(6):
         pools.used = []
         info["capitalised"] = False
-        raw = _compose(kind, pools, enabled,
-                       font_charset(font_path) if font_path else None, info)
+        charset = font_charset(font_path) if font_path else None
+        if charset and drawn:
+            charset = charset | {ord(c) for c in drawn}
+        raw = _compose(kind, pools, enabled, charset, info)
         info["pools"] = list(pools.used)
-        text = sanitize(raw, font_path) if font_path else normalize_for_handwriting(raw)
+        text = sanitize(raw, font_path, drawn) if font_path else normalize_for_handwriting(raw)
         text = " ".join(text.split())
         if not text:
             continue

@@ -69,15 +69,19 @@ def font_charset(font_path: str) -> frozenset[int]:
         font.close()
 
 
-def strip_unsupported(text: str, font_path: str) -> str:
-    """Drop characters the font has no glyph for. Spaces are always kept."""
+def strip_unsupported(text: str, font_path: str, extra: str = "") -> str:
+    """Drop characters the font has no glyph for. Spaces are always kept.
+
+    `extra` lists characters the renderer draws itself when the font lacks
+    them (the hand-drawn "<" and ">" of generator v4); they are kept too.
+    """
     codes = font_charset(font_path)
     if not codes:
         return text
-    out = "".join(ch for ch in text if ch == " " or ord(ch) in codes)
+    out = "".join(ch for ch in text if ch == " " or ord(ch) in codes or ch in extra)
     return _MULTISPACE.sub(" ", out).strip()
 
 
-def sanitize(text: str, font_path: str) -> str:
+def sanitize(text: str, font_path: str, extra: str = "") -> str:
     """Normalize typography, then drop anything the font still cannot draw."""
-    return strip_unsupported(normalize_for_handwriting(text), font_path)
+    return strip_unsupported(normalize_for_handwriting(text), font_path, extra)

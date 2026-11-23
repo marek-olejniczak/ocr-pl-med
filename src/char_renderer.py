@@ -23,6 +23,10 @@ from transforms import (
 # of narrow handwriting fonts into unreadable blobs — skip thickening there
 THICKEN_MIN_FONT_SIZE = 24
 
+# A glyph hook returns this for a character that an earlier glyph already
+# drew (the inner letters of a ligature): nothing is pasted, the pen stays.
+SKIP = "skip"
+
 
 def _render_single_char(
     char: str, font: ImageFont.FreeTypeFont
@@ -65,6 +69,11 @@ def _render_single_char(
     x_offset = margin - bbox[0]
     y_offset = margin - bbox[1]
     draw.text((x_offset, y_offset), char, fill=(0, 0, 0, 255), font=font)
+    # Row of the writing line inside this image (default anchor: y is the
+    # ascender line). Only read when the caller asks for a common baseline.
+    img.info["baseline"] = y_offset + font.getmetrics()[0]
+    # Column of the pen position (the glyph's origin) inside this image.
+    img.info["origin"] = x_offset
 
     return img, advance_w
 
@@ -105,6 +114,7 @@ def render_text_per_char(
     word_style: Optional[WordStyle] = None,
     glyph_hook: Optional[Callable] = None,
     kern_hook: Optional[Callable[[int], float]] = None,
+    baseline: bool = False,
 ) -> tuple[Image.Image, list[int]]:
     """Render text character-by-character with per-character transforms.
 
@@ -120,10 +130,19 @@ def render_text_per_char(
         word_style: Optional pre-existing WordStyle to reuse across calls.
             When provided, all renders share the same base rotation/scale/thicken
             decision (e.g. for filling a whole form with one handwriter's style).
-        glyph_hook: Optional f(index, char, font) -> (RGBA image, advance) or
-            None; replaces the plain glyph of that character (line_glyphs.py).
+        glyph_hook: Optional f(index, char, font) -> (RGBA image, advance),
+            None or SKIP; replaces the plain glyph of that character
+            (line_glyphs.py). SKIP draws nothing: the character is part of a
+            ligature drawn at an earlier index.
         kern_hook: Optional f(index) -> extra pixels before that character
             (negative pulls it onto the previous one).
+        baseline: Put every glyph where the font puts it: standing on one
+            writing line (descenders below, commas on it) and starting at
+            the pen position. Off, each glyph is centred on the line height
+            and on its advance width, which is how every dataset up to
+            generator v3 was drawn; a glyph whose ink is not centred in its
+            advance (a stray speck far to one side is enough) then lands
+            on its neighbour.
 
     Returns:
         Tuple of (image, bbox) where bbox is [x_min, y_min, x_max, y_max].
@@ -162,23 +181,56 @@ def render_text_per_char(
 
     # Render each character individually
     char_entries: list[tuple[Image.Image, int]] = []  # (image, advance_width)
+    # Per entry: rows from the image top down to the writing line (None when
+    # unknown), and whether the entry is a skipped ligature member.
+    above: list[Optional[float]] = []
+    origins: list[Optional[float]] = []  # columns from the image left to the pen position
+    skipped: list[bool] = []
     for index, char in enumerate(text):
         if char == " ":
             # For spaces, use font's space advance width
             space_w = max(1, int(font.getlength(" ")))
             space_img = Image.new("RGBA", (1, 1), (0, 0, 0, 0))
             char_entries.append((space_img, space_w))
+            above.append(None)
+            origins.append(None)
+            skipped.append(False)
             continue
 
         hooked = glyph_hook(index, char, font) if glyph_hook is not None else None
+        if hooked is SKIP:
+            # Draw the numbers this character would have used, so the rest of
+            # the line does not depend on whether a ligature was taken.
+            if char_cfg.enabled and word_style is not None:
+                word_style.char_rotation()
+                word_style.char_scale()
+            char_entries.append((Image.new("RGBA", (1, 1), (0, 0, 0, 0)), 0))
+            above.append(None)
+            origins.append(None)
+            skipped.append(True)
+            continue
         char_img, advance_w = hooked if hooked is not None else _render_single_char(char, font)
+        # Writing line as an offset from the image centre: rotation (about the
+        # centre, expanding) keeps it, scaling scales it.
+        base_row = char_img.info.get("baseline")
+        base_off = None if base_row is None else base_row - char_img.height / 2
+        origin_col = char_img.info.get("origin")
+        origin_off = None if origin_col is None else origin_col - char_img.width / 2
 
         # Apply character-level transforms with word-consistent style
         if char_cfg.enabled and word_style is not None:
             char_img = char_rotate(char_img, word_style.char_rotation())
+            h_before = char_img.height
             char_img = char_scale(char_img, word_style.char_scale())
+            if base_off is not None:
+                base_off *= char_img.height / max(1, h_before)
+            if origin_off is not None:
+                origin_off *= char_img.height / max(1, h_before)
             if do_thicken:
                 char_img = char_stroke_variation(char_img, word_style.thicken_kernel)
+        above.append(None if base_off is None else char_img.height / 2 + base_off)
+        skipped.append(False)
+        origins.append(origin_off)  # completed below, once the glyph is stretched
 
         # Widen the glyph itself (condensed font -> natural pen width)
         if x_stretch != 1.0 and char_img.width > 1:
@@ -187,6 +239,8 @@ def render_text_per_char(
                 Image.BICUBIC,
             )
 
+        if origins[-1] is not None:
+            origins[-1] = char_img.width / 2 + origins[-1] * x_stretch
         char_entries.append((char_img, advance_w))
 
     if not char_entries:
@@ -196,8 +250,16 @@ def render_text_per_char(
     # Calculate total canvas size using font advance widths (not image widths),
     # accounting for glyph stretch and letter tracking
     total_advance = sum(int(adv * x_stretch) for _, adv in char_entries)
-    total_advance += int(tracking_px * len(char_entries))
+    total_advance += int(tracking_px * (len(char_entries) - sum(skipped)))
     max_height = max(ci.height for ci, _ in char_entries)
+    # Common writing line: the tallest reach above it and the deepest below.
+    line_above = line_height = 0
+    if baseline:
+        tops = [a if a is not None else float(ci.height)
+                for (ci, _), a in zip(char_entries, above)]
+        line_above = int(math.ceil(max(tops)))
+        line_below = int(math.ceil(max(ci.height - t for (ci, _), t in zip(char_entries, tops))))
+        line_height = line_above + max(0, line_below)
 
     # Pick a linear baseline drift for this render: the whole line gradually
     # climbs or falls (very characteristic of handwriting on unruled fields)
@@ -214,7 +276,8 @@ def render_text_per_char(
     drift_budget = int(abs(drift_total)) + 1 if drift_total else 0
 
     canvas_w = total_advance + jitter_budget + 2 * padding + max_height  # extra for overhang
-    canvas_h = max_height + wander_budget + 2 * drift_budget + 2 * padding
+    canvas_h = ((line_height if baseline else max_height)
+                + wander_budget + 2 * drift_budget + 2 * padding)
 
     canvas = Image.new("RGBA", (canvas_w, canvas_h), (255, 255, 255, 255))
 
@@ -233,6 +296,13 @@ def render_text_per_char(
         else:
             y_offset = 0
 
+        if skipped[i]:
+            # Part of a ligature already on the canvas; the jitter is still
+            # drawn so the following letters land where they would anyway.
+            if line_cfg.enabled and line_cfg.spacing_jitter_px > 0:
+                random.uniform(-line_cfg.spacing_jitter_px, line_cfg.spacing_jitter_px)
+            continue
+
         if kern_hook is not None and i > 0:
             x_cursor += int(kern_hook(i))
 
@@ -240,16 +310,28 @@ def render_text_per_char(
         if drift_total:
             y_offset += int(drift_total * i / max(n_chars - 1, 1))
 
-        # Vertical centering + wander + drift
-        y_pos = (
-            padding + (max_height - char_img.height) // 2
-            + wander_budget // 2 + drift_budget + y_offset
-        )
+        if baseline:
+            # Stand the glyph on the writing line + wander + drift
+            top = above[i] if above[i] is not None else float(char_img.height)
+            y_pos = (
+                padding + int(round(line_above - top))
+                + wander_budget // 2 + drift_budget + y_offset
+            )
+        else:
+            # Vertical centering + wander + drift
+            y_pos = (
+                padding + (max_height - char_img.height) // 2
+                + wander_budget // 2 + drift_budget + y_offset
+            )
 
         eff_advance = int(advance_w * x_stretch)
 
-        # Center the character image on the advance position
-        x_pos = x_cursor - (char_img.width - eff_advance) // 2
+        if baseline and origins[i] is not None:
+            # The glyph starts at the pen position, as the font intends
+            x_pos = x_cursor - int(round(origins[i]))
+        else:
+            # Center the character image on the advance position
+            x_pos = x_cursor - (char_img.width - eff_advance) // 2
 
         # Ensure within bounds
         y_pos = max(0, min(y_pos, canvas_h - char_img.height))

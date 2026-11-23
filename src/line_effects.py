@@ -135,8 +135,13 @@ def intrude_neighbour_glyphs(
     pools_word,
     params: Optional[dict] = None,
     record: Optional[list] = None,
+    depth_size: Optional[int] = None,
 ) -> list[str]:
     """Paste the clipped edge of a neighbouring line into the frame.
+
+    `depth_size` is the size the reach of the neighbour is measured in. It
+    differs from `font_size` when that was scaled up for a font with small
+    letters (generator v4): the reach should follow the letters, not the em.
 
     The neighbour is rendered with the same font, size and word style as the
     main line (same hand), then positioned so only its bottom (descenders,
@@ -174,7 +179,7 @@ def intrude_neighbour_glyphs(
         mask = mask.crop(box)
 
         depth_frac = params["depth_frac"] if params is not None else random.uniform(*NEIGHBOUR_DEPTH_FRAC)
-        depth = max(1, int(font_size * depth_frac))
+        depth = max(1, int((depth_size or font_size) * depth_frac))
         depth = min(depth, canvas.height - 1)
         x = random.randint(-mask.width // 3, max(0, canvas.width - 2 * mask.width // 3))
         if from_top:

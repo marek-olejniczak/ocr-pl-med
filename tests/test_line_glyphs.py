@@ -40,7 +40,7 @@ def font(fonts, name):
 def test_glyph_families_are_switchable():
     assert set(LG.GLYPH_FAMILIES) <= set(gol.ALL_FAMILIES)
     assert not set(LG.GLYPH_FAMILIES) & set(gol.V2_FAMILIES)
-    assert gol.resolve_families(",".join(LG.GLYPH_FAMILIES)) == set(gol.V2_FAMILIES)
+    assert gol.resolve_families(",".join(LG.GLYPH_FAMILIES + LG.V4_FAMILIES)) == set(gol.V2_FAMILIES)
 
 
 def lines(vocab, pools, fonts, enabled, n=40, seed=11):
@@ -63,7 +63,8 @@ def lines(vocab, pools, fonts, enabled, n=40, seed=11):
 def test_glyph_families_leave_the_global_stream_alone(vocab, pools, fonts):
     """Turning a glyph family on changes the ink, never the text or the other effects."""
     off = lines(vocab, pools, fonts, set(gol.V2_FAMILIES))
-    on = lines(vocab, pools, fonts, set(gol.ALL_FAMILIES))
+    # The v4 families are another generation: they change text and spacing.
+    on = lines(vocab, pools, fonts, set(gol.ALL_FAMILIES) - set(LG.V4_FAMILIES))
     # Values that do not depend on the size of the ink.
     keys = ("font", "font_size", "kind", "content", "ink", "target_width", "style",
             "pen_fade", "rule", "neighbours", "morphology", "elastic", "scan_profile",

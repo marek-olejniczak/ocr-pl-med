@@ -174,7 +174,8 @@ def test_arrow_kind_degrades_to_phrase_without_gt_glyph(pools, vocab, fonts):
     ocr_content.LINE_KINDS, saved = {"arrow": 1.0}, ocr_content.LINE_KINDS
     try:
         kinds = {ocr_content.generate_line_content(
-            pools, vocab, measure, 600, font, set(gol.ALL_FAMILIES))[1] for _ in range(20)}
+            pools, vocab, measure, 600, font,
+            set(gol.ALL_FAMILIES) - {"drawn_angles"})[1] for _ in range(20)}
     finally:
         ocr_content.LINE_KINDS = saved
     assert kinds == {"phrase"}
