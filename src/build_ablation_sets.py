@@ -252,7 +252,8 @@ def cmd_pack(args: argparse.Namespace) -> None:
         if not (src / "dataset_card.json").exists():
             print(f"[{name}] not generated yet, skipping")
             continue
-        dst = dvc_repo / "dataset" / name
+        # Layout of the data repo since dataset-v1: dataset/train/ocr/<set>.
+        dst = dvc_repo / "dataset" / "train" / "ocr" / name
         dst.mkdir(parents=True, exist_ok=True)
         # convert_data.py expects images_shards/images_NNN.tar with flat jpgs
         # inside, plus labels.jsonl next to it.
