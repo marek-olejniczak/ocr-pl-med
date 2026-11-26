@@ -15,6 +15,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from ..db.database import Database
 from ..errors import Conflict, Invalid, LiniaError, NotFound, QueueFull
+from ..models.catalog import load_catalog
+from ..models.client import ModelClient
 from ..settings import Settings
 from .routes import router
 
@@ -26,15 +28,19 @@ def create_app(settings: Optional[Settings] = None, catalog: Optional[List[dict]
                transport: Optional[httpx.BaseTransport] = None) -> FastAPI:
     settings = settings or Settings.from_env()
     db = Database(settings.data_dir / "linia.sqlite3")
+    models = ModelClient(catalog if catalog is not None else load_catalog(settings),
+                         transport, settings.local_model_hosts)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         yield
+        models.close()
         db.close()
 
     app = FastAPI(title="Linia", lifespan=lifespan)
     app.state.settings = settings
     app.state.db = db
+    app.state.models = models
 
     @app.middleware("http")
     async def block_foreign_writes(request: Request, call_next):

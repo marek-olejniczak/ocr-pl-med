@@ -1,0 +1,163 @@
+"""HTTP client for the model services (detectors and OCR).
+
+Status of a model:
+  offline   the service does not answer /health
+  unloaded  the service answers, but the model is not confirmed to be loaded
+  loading   a /load request is in progress
+  ready     loaded (detectors: /ready says so; OCR: our last /load succeeded)
+  error     the last call failed; the next use loads the model again
+
+A service answering /health only proves the process is alive, not that the
+model is in memory, which is why "unloaded" is the default.
+"""
+
+from __future__ import annotations
+
+import base64
+import io
+import threading
+from contextlib import contextmanager
+from concurrent.futures import ThreadPoolExecutor
+from typing import Dict, Iterator, List, Optional, Set
+from urllib.parse import urlparse
+
+import httpx
+from PIL import Image
+
+from ..errors import Invalid, NotFound
+from .validation import validate_bbox, validate_score
+
+MAX_LINES = 2000
+OCR_BATCH = 16
+
+
+class ModelClient:
+    def __init__(self, catalog: List[dict], transport: Optional[httpx.BaseTransport] = None,
+                 local_hosts: Optional[Set[str]] = None):
+        self.catalog: Dict[str, dict] = {profile["id"]: profile for profile in catalog}
+        self.local_hosts = local_hosts or {"localhost", "127.0.0.1", "::1"}
+        # trust_env=False: never send page images through a system proxy
+        self.http = httpx.Client(timeout=300, transport=transport, trust_env=False)
+        self._states: Dict[str, str] = {}
+        self._lock = threading.Lock()
+
+    # --- catalog -------------------------------------------------------------
+
+    def profile(self, model_id: Optional[str], kind: str) -> dict:
+        profile = self.catalog.get(model_id or "")
+        if profile is None or profile["kind"] != kind:
+            raise Invalid("Wybierz prawidłowy model detekcji / OCR.")
+        return profile
+
+    def state(self, model_id: str) -> str:
+        return self._states.get(model_id, "unloaded")
+
+    # --- status --------------------------------------------------------------
+
+    def status(self, model_id: str) -> dict:
+        profile = self._get(model_id)
+        state = self.state(model_id)
+        message = "Serwer odpowiada; gotowość modelu niepotwierdzona."
+        try:
+            self._call(profile, "GET", "/health", timeout=1)
+            if profile["kind"] == "detector" and state != "loading":
+                ready = self._call(profile, "GET", "/ready", timeout=1)
+                state = "ready" if ready.get("ready") is True else "unloaded"
+        except (httpx.HTTPError, ValueError):
+            state = "offline"
+            message = "Usługa niedostępna. Uruchom odpowiedni kontener."
+            self._states.pop(model_id, None)
+        if state == "ready":
+            message = "Model gotowy."
+        return {
+            "id": profile["id"], "name": profile["name"], "kind": profile["kind"], "url": profile["url"],
+            "status": state, "message": message,
+            "remote": urlparse(profile["url"]).hostname not in self.local_hosts,
+        }
+
+    def statuses(self) -> List[dict]:
+        """All models at once; each check waits up to 1 s, so run them in parallel."""
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            return list(pool.map(self.status, self.catalog))
+
+    # --- actions -------------------------------------------------------------
+
+    def load(self, model_id: str) -> dict:
+        self._ensure_loaded(self._get(model_id))
+        return self.status(model_id)
+
+    def detect(self, model_id: str, image: Image.Image) -> List[dict]:
+        """Line boxes on the page, top to bottom: [{"bbox": [x, y, w, h], "score": float}]."""
+        profile = self.profile(model_id, "detector")
+        self._ensure_loaded(profile)
+        with self._marking_errors(model_id):
+            source = image
+            if profile.get("photometric"):
+                from ..imaging.preprocess import photometric
+                source = photometric(image)
+            result = self._call(profile, "POST", "/detect", json={
+                "image_base64": _encode(source), "options": profile.get("options", {})})
+            raw = result.get("lines") if isinstance(result, dict) else None
+            if not isinstance(raw, list) or len(raw) > MAX_LINES:
+                raise Invalid("Nieprawidłowa liczba wykrytych linii.")
+            lines = [{"bbox": validate_bbox(line.get("bbox"), image.width, image.height),
+                      "score": validate_score(line.get("score"))} for line in raw]
+        return sorted(lines, key=lambda line: line["bbox"][1] + line["bbox"][3] / 2)
+
+    def recognize(self, model_id: str, crops: List[Image.Image]) -> List[str]:
+        """One text per crop, in the same order."""
+        profile = self.profile(model_id, "ocr")
+        self._ensure_loaded(profile)
+        texts: List[str] = []
+        with self._marking_errors(model_id):
+            for start in range(0, len(crops), OCR_BATCH):
+                batch = crops[start:start + OCR_BATCH]
+                result = self._call(profile, "POST", "/predict_batch", json={
+                    "images_base64": [_encode(crop) for crop in batch],
+                    "options": profile.get("options", {})})
+                returned = result.get("texts") if isinstance(result, dict) else None
+                if (not isinstance(returned, list) or len(returned) != len(batch)
+                        or not all(isinstance(text, str) for text in returned)):
+                    raise Invalid("OCR zwrócił inną liczbę tekstów niż wysłanych linii.")
+                texts.extend(returned)
+        return texts
+
+    def close(self) -> None:
+        self.http.close()
+
+    # --- internals -----------------------------------------------------------
+
+    def _get(self, model_id: str) -> dict:
+        if model_id not in self.catalog:
+            raise NotFound("Model nie istnieje.")
+        return self.catalog[model_id]
+
+    def _ensure_loaded(self, profile: dict) -> None:
+        model_id = profile["id"]
+        with self._lock:
+            if self._states.get(model_id) == "ready":
+                return
+            self._states[model_id] = "loading"
+        with self._marking_errors(model_id):
+            self._call(profile, "POST", "/load", json={"options": profile.get("options", {})})
+        self._states[model_id] = "ready"
+
+    @contextmanager
+    def _marking_errors(self, model_id: str) -> Iterator[None]:
+        """Any exception inside the block marks the model as 'error' and propagates."""
+        try:
+            yield
+        except BaseException:
+            self._states[model_id] = "error"
+            raise
+
+    def _call(self, profile: dict, method: str, path: str, **kwargs):
+        response = self.http.request(method, profile["url"].rstrip("/") + path, **kwargs)
+        response.raise_for_status()
+        return response.json()
+
+
+def _encode(image: Image.Image) -> str:
+    buffer = io.BytesIO()
+    image.convert("RGB").save(buffer, format="PNG")
+    return base64.b64encode(buffer.getvalue()).decode("ascii")

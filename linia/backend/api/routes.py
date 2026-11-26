@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import httpx
 from fastapi import APIRouter, File, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
 from ..db import repository
+from ..errors import Invalid
 from ..services import documents
 
 router = APIRouter(prefix="/api")
@@ -15,6 +17,19 @@ router = APIRouter(prefix="/api")
 @router.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@router.get("/models")
+def list_models(request: Request) -> list:
+    return request.app.state.models.statuses()
+
+
+@router.post("/models/{model_id}/load")
+def load_model(request: Request, model_id: str) -> dict:
+    try:
+        return request.app.state.models.load(model_id)
+    except (httpx.HTTPError, ValueError, Invalid) as error:
+        raise HTTPException(502, "Nie udało się załadować modelu.") from error
 
 
 @router.get("/documents")
