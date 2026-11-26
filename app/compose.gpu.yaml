@@ -1,0 +1,22 @@
+services:
+  detector-yolo:
+    build:
+      args:
+        TORCH_INDEX_URL: https://download.pytorch.org/whl/cu118
+    environment:
+      DETECTOR_DEVICE: cuda
+    gpus: all
+  detector-surya:
+    build:
+      args:
+        TORCH_INDEX_URL: https://download.pytorch.org/whl/cu118
+    environment:
+      TORCH_DEVICE: cuda
+    gpus: all
+  ocr-surya:
+    build:
+      args:
+        TORCH_INDEX_URL: https://download.pytorch.org/whl/cu118
+    environment:
+      TORCH_DEVICE: cuda
+    gpus: all

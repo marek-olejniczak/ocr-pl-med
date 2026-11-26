@@ -35,3 +35,11 @@ yolo_dataset/
 inference_compare/
 runs/
 wandb/
+
+# Local OCR application
+app/data/
+app/frontend/node_modules/
+app/frontend/dist/
+app/frontend/test-results/
+/models/*.pt
+.superpowers/

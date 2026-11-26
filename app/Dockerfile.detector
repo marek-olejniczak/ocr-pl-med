@@ -1,0 +1,26 @@
+FROM python:3.11-slim@sha256:db20d8506e2f15b6db39b40b6015ca46bae855dec6dd326d462cfe79ae972893 AS base
+ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/cpu
+WORKDIR /workspace
+RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgomp1 && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir torch==2.7.1 torchvision==0.22.1 --index-url ${TORCH_INDEX_URL}
+COPY app/constraints /workspace/constraints
+COPY app/detection_service.py app/model_services.py app/services.py /workspace/app/
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+EXPOSE 8000
+CMD ["uvicorn", "app.detection_service:create_detector_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+
+FROM base AS yolo
+RUN pip install --no-cache-dir -c constraints/yolo.txt fastapi uvicorn httpx pyyaml pillow requests ultralytics
+ENV DETECTOR_BACKEND=yolo DETECTOR_DEVICE=cpu DETECTOR_IMGSZ=512
+
+FROM base AS surya
+RUN pip install --no-cache-dir -c constraints/surya.txt fastapi uvicorn httpx pyyaml pillow requests surya-ocr transformers
+ENV DETECTOR_BACKEND=surya TORCH_DEVICE=cpu MODEL_CACHE_DIR=/models/cache
+
+FROM base AS ocr-surya
+COPY benchmark/docker/surya/requirements.txt /workspace/requirements-ocr.txt
+RUN pip install --no-cache-dir -r requirements-ocr.txt -c constraints/surya.txt
+COPY benchmark/docker/__init__.py benchmark/docker/common.py benchmark/docker/logging_utils.py /workspace/docker/
+COPY benchmark/docker/surya /workspace/docker/surya
+ENV TORCH_DEVICE=cpu MODEL_CACHE_DIR=/models/cache
+CMD ["uvicorn", "docker.surya.app:app", "--host", "0.0.0.0", "--port", "8000"]

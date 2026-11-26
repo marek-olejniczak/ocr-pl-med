@@ -1,0 +1,16 @@
+.git
+.venv*
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/test-results
+app/data
+app/frontend/dist
+dataset*
+**/dataset
+**/results
+**/cache
+models
+training_data
+trocr_finetuned*
+*.log

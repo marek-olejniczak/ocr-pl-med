@@ -1,0 +1,16 @@
+models:
+  - id: yolo-lines
+    name: YOLO · linie
+    kind: detector
+    url: http://127.0.0.1:8101
+    photometric: true
+    options:
+      conf: 0.25
+  - id: surya-lines
+    name: Surya · linie
+    kind: detector
+    url: http://127.0.0.1:8102
+    options: {}
+
+# OCR services are discovered from benchmark/docker-compose.yml.
+# Add an OCR profile here to select a checkpoint/adapter via /load options.

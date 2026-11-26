@@ -1,0 +1,86 @@
+name: linia-ocr
+
+x-health: &health
+  test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+  interval: 20s
+  timeout: 5s
+  retries: 3
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: app/Dockerfile
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      OCR_MODELS_CONFIG: /workspace/app/models.docker.yaml
+      OCR_SERVICE_HOST: host.docker.internal
+      OCR_LOCAL_MODEL_HOSTS: detector-yolo,detector-surya,ocr-surya,ocr-tesseract
+    volumes:
+      - workbench-data:/data
+      - ./models.docker.yaml:/workspace/app/models.docker.yaml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/api/health')"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  detector-yolo:
+    build:
+      context: ..
+      dockerfile: app/Dockerfile.detector
+      target: yolo
+    ports:
+      - "127.0.0.1:8101:8000"
+    environment:
+      DETECTOR_WEIGHTS: /models/best.pt
+      DETECTOR_WEIGHTS_SHA256: ${YOLO_WEIGHTS_SHA256-e1829da015054bb6f8ff7adddacf171b1c9331ad08435a6887a9ccfd56391893}
+      DETECTOR_IMGSZ: "512"
+    volumes:
+      - type: bind
+        source: ${YOLO_WEIGHTS:-../models/yolo_lines_best_iou_median.pt}
+        target: /models/best.pt
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck: *health
+
+  detector-surya:
+    profiles: [surya-detection]
+    build:
+      context: ..
+      dockerfile: app/Dockerfile.detector
+      target: surya
+    ports:
+      - "127.0.0.1:8102:8000"
+    volumes:
+      - surya-detection-cache:/models/cache
+    healthcheck: *health
+
+  ocr-surya:
+    build:
+      context: ..
+      dockerfile: app/Dockerfile.detector
+      target: ocr-surya
+    ports:
+      - "127.0.0.1:8008:8000"
+    volumes:
+      - surya-ocr-cache:/models/cache
+    healthcheck: *health
+
+  ocr-tesseract:
+    profiles: [tesseract]
+    build:
+      context: ../benchmark
+      dockerfile: docker/tesseract_pol/Dockerfile
+    ports:
+      - "127.0.0.1:8007:8000"
+    healthcheck: *health
+
+volumes:
+  workbench-data:
+  surya-detection-cache:
+  surya-ocr-cache:
