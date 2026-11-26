@@ -43,3 +43,6 @@ app/frontend/dist/
 app/frontend/test-results/
 /models/*.pt
 .superpowers/
+
+# Linia (rewrite)
+linia/data/
