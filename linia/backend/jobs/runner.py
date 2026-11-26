@@ -1,0 +1,98 @@
+"""Processing jobs, run one at a time on a background thread.
+
+Model inference takes seconds per page, so the HTTP request only queues the
+job and returns; the frontend then polls GET /api/jobs/{id}. A single worker
+is enough for this app and means two jobs never fight over one model service.
+The job's state lives in the database, so it is visible from any request.
+"""
+
+from __future__ import annotations
+
+import logging
+from concurrent.futures import Future, ThreadPoolExecutor
+from pathlib import Path
+from typing import Dict
+from uuid import uuid4
+
+from ..db import repository
+from ..db.database import Database
+from ..errors import Conflict, LiniaError, NotFound, QueueFull
+from ..models.client import ModelClient
+from ..services.documents import load_pdf_items, page_image_path
+from ..services.processing import process_page
+
+logger = logging.getLogger(__name__)
+
+MAX_ACTIVE_JOBS = 8
+GENERIC_ERROR = "Operacja nie powiodła się. Sprawdź dostępność i konfigurację modelu."
+
+
+class JobRunner:
+    def __init__(self, db: Database, data_dir: Path, models: ModelClient):
+        self.db = db
+        self.data_dir = Path(data_dir)
+        self.models = models
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="linia-job")
+        self._futures: Dict[str, Future] = {}
+
+    def submit(self, document_id: str, plan: dict) -> dict:
+        active = sum(not future.done() for future in self._futures.values())
+        if active >= MAX_ACTIVE_JOBS:
+            raise QueueFull("Kolejka jest pełna. Poczekaj na zakończenie zadania.")
+        job = self.create_job(document_id, plan)
+        self._futures = {key: future for key, future in self._futures.items() if not future.done()}
+        self._futures[job["id"]] = self._executor.submit(self.run, job["id"], plan)
+        return job
+
+    def create_job(self, document_id: str, plan: dict) -> dict:
+        job = {"id": uuid4().hex, "document_id": document_id, "action": plan["action"],
+               "status": "queued", "stage": "queued", "completed": 0,
+               "total": len(plan["page_ids"]), "page_number": None, "error": None}
+        with self.db.transaction() as conn:
+            repository.insert_job(conn, job)
+        return job
+
+    def run(self, job_id: str, plan: dict) -> None:
+        """Process the planned pages. Never raises: failures end up in the job."""
+        stage = "queued"
+
+        def update(**fields) -> None:
+            nonlocal stage
+            stage = fields.get("stage", stage)
+            with self.db.transaction() as conn:
+                repository.update_job(conn, job_id, **fields)
+
+        try:
+            update(status="running")
+            with self.db.transaction() as conn:
+                document_id = repository.get_job(conn, job_id)["document_id"]
+            for index, page_id in enumerate(plan["page_ids"]):
+                self._process(document_id, page_id, plan, update)
+                update(completed=index + 1)
+            update(status="done", stage="done")
+        except NotFound:
+            update(status="error", error="Dokument został usunięty.")
+        except LiniaError as error:
+            update(status="error", error=str(error))
+        except Exception as error:  # noqa: BLE001 - a worker thread must not die silently
+            # no document content in logs, only where and what kind of failure
+            logger.error("Job %s failed at stage %s: %s", job_id, stage, type(error).__name__)
+            update(status="error", error=GENERIC_ERROR)
+
+    def _process(self, document_id: str, page_id: str, plan: dict, update) -> None:
+        with self.db.transaction() as conn:
+            page = repository.get_page(conn, document_id, page_id)
+        update(page_number=page["number"], stage="preparing")
+        expected = plan["revisions"][page_id]
+        if page["revision"] != expected:
+            raise Conflict("Strona zmieniła się od zlecenia zadania. Ponów przetwarzanie.")
+
+        pdf_items = load_pdf_items(self.data_dir, document_id, page_id) if plan["action"] == "auto" else []
+        lines = process_page(page, page_image_path(self.data_dir, document_id, page_id), pdf_items,
+                             plan, self.models, on_stage=lambda name: update(stage=name))
+        with self.db.transaction() as conn:
+            # still checks the revision: an edit during inference wins over the job
+            repository.replace_page_lines(conn, document_id, page_id, expected, lines)
+
+    def close(self) -> None:
+        self._executor.shutdown(wait=True, cancel_futures=True)

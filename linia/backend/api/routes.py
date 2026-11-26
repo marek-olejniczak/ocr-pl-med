@@ -10,6 +10,8 @@ from starlette.concurrency import run_in_threadpool
 from ..db import repository
 from ..errors import Invalid
 from ..services import documents
+from ..services.processing import plan_job
+from .schemas import JobRequest
 
 router = APIRouter(prefix="/api")
 
@@ -60,6 +62,27 @@ def get_document(request: Request, document_id: str) -> dict:
 def delete_document(request: Request, document_id: str) -> Response:
     documents.delete_document(request.app.state.db, request.app.state.settings.data_dir, document_id)
     return Response(status_code=204)
+
+
+@router.post("/documents/{document_id}/jobs", status_code=202)
+def start_job(request: Request, document_id: str, payload: JobRequest) -> dict:
+    state = request.app.state
+    with state.db.transaction() as conn:
+        document = repository.get_document(conn, document_id)
+    plan = plan_job(document, payload.model_dump(), state.models)
+    return state.runner.submit(document_id, plan)
+
+
+@router.get("/documents/{document_id}/jobs")
+def list_jobs(request: Request, document_id: str) -> list:
+    with request.app.state.db.transaction() as conn:
+        return repository.list_jobs(conn, document_id)
+
+
+@router.get("/jobs/{job_id}")
+def get_job(request: Request, job_id: str) -> dict:
+    with request.app.state.db.transaction() as conn:
+        return repository.get_job(conn, job_id)
 
 
 @router.get("/documents/{document_id}/pages/{page_id}/image")
