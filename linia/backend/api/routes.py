@@ -1,0 +1,55 @@
+"""HTTP endpoints. Each one only parses input, calls a service and returns JSON."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, File, HTTPException, Request, Response, UploadFile
+from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
+
+from ..db import repository
+from ..services import documents
+
+router = APIRouter(prefix="/api")
+
+
+@router.get("/health")
+def health() -> dict:
+    return {"status": "ok"}
+
+
+@router.get("/documents")
+def list_documents(request: Request) -> list:
+    with request.app.state.db.transaction() as conn:
+        return repository.list_documents(conn)
+
+
+@router.post("/documents", status_code=201)
+async def upload_document(request: Request, file: UploadFile = File(...)) -> dict:
+    content = await file.read(documents.MAX_FILE_BYTES + 1)
+    await file.close()
+    if len(content) > documents.MAX_FILE_BYTES:
+        raise HTTPException(413, "Maksymalny rozmiar pliku to 25 MB.")
+    state = request.app.state
+    # Rendering and deskewing take seconds; keep them off the event loop.
+    return await run_in_threadpool(documents.import_document, state.db, state.settings.data_dir,
+                                   file.filename or "dokument", content)
+
+
+@router.get("/documents/{document_id}")
+def get_document(request: Request, document_id: str) -> dict:
+    with request.app.state.db.transaction() as conn:
+        return repository.get_document(conn, document_id)
+
+
+@router.delete("/documents/{document_id}", status_code=204)
+def delete_document(request: Request, document_id: str) -> Response:
+    documents.delete_document(request.app.state.db, request.app.state.settings.data_dir, document_id)
+    return Response(status_code=204)
+
+
+@router.get("/documents/{document_id}/pages/{page_id}/image")
+def page_image(request: Request, document_id: str, page_id: str) -> FileResponse:
+    with request.app.state.db.transaction() as conn:
+        repository.get_page(conn, document_id, page_id)  # 404 for unknown ids
+    path = documents.page_image_path(request.app.state.settings.data_dir, document_id, page_id)
+    return FileResponse(path, media_type="image/png")

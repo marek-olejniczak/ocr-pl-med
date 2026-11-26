@@ -2,9 +2,46 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+import httpx
 import pytest
+from fastapi.testclient import TestClient
 
+from linia.backend.api.app import create_app
 from linia.backend.db.database import Database
+from linia.backend.settings import Settings
+
+
+@pytest.fixture
+def settings(tmp_path):
+    return Settings(data_dir=tmp_path / "data", compose_path=tmp_path / "missing-compose.yml")
+
+
+@pytest.fixture
+def model_responses():
+    """Tests put handlers here: {"/detect": callable(request) -> httpx.Response}."""
+    return {}
+
+
+@pytest.fixture
+def transport(model_responses):
+    def respond(request: httpx.Request) -> httpx.Response:
+        handler = model_responses.get(request.url.path)
+        if handler is None:
+            return httpx.Response(404)
+        return handler(request)
+
+    return httpx.MockTransport(respond)
+
+
+@pytest.fixture
+def catalog():
+    return []
+
+
+@pytest.fixture
+def client(settings, catalog, transport):
+    with TestClient(create_app(settings, catalog=catalog, transport=transport)) as test_client:
+        yield test_client
 
 
 @pytest.fixture
