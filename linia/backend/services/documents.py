@@ -7,6 +7,7 @@ uploaded file (`original`) and one prepared PNG per page.
 from __future__ import annotations
 
 import io
+import json
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
@@ -53,7 +54,10 @@ def import_document(db: Database, data_dir: Path, filename: str, content: bytes)
     directory = Path(data_dir) / document_id
     directory.mkdir(parents=True)
     try:
-        pages = _import_image(directory, content, PageLimits())
+        if Path(filename).suffix.lower() == ".pdf":
+            pages = _import_pdf(directory, content, PageLimits())
+        else:
+            pages = _import_image(directory, content, PageLimits())
         (directory / "original").write_bytes(content)
         document = {
             "id": document_id,
@@ -77,6 +81,30 @@ def delete_document(db: Database, data_dir: Path, document_id: str) -> None:
 
 def page_image_path(data_dir: Path, document_id: str, page_id: str) -> Path:
     return Path(data_dir) / document_id / f"{page_id}.png"
+
+
+def load_pdf_items(data_dir: Path, document_id: str, page_id: str) -> List[dict]:
+    """Text lines and checkboxes read from the PDF; empty for image uploads."""
+    path = Path(data_dir) / document_id / f"{page_id}.pdf-items.json"
+    if not path.exists():
+        return []
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _import_pdf(directory: Path, content: bytes, limits: PageLimits) -> List[dict]:
+    from ..imaging.pdf import extract_page_items, render_pages
+
+    pages = []
+    for image, pdf_page in render_pages(content):
+        limits.check(image.width, image.height)
+        has_text, items = extract_page_items(pdf_page, image.width, image.height)
+        # Deskewing would move the page away from the PDF's own coordinates.
+        prepared = image if items else geometric(image)
+        page = _save_page(directory, prepared, number=len(pages) + 1, has_pdf_text=has_text)
+        (directory / f"{page['id']}.pdf-items.json").write_text(
+            json.dumps(items, ensure_ascii=False), encoding="utf-8")
+        pages.append(page)
+    return pages
 
 
 def _import_image(directory: Path, content: bytes, limits: PageLimits) -> List[dict]:
