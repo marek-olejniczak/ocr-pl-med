@@ -9,9 +9,9 @@ from starlette.concurrency import run_in_threadpool
 
 from ..db import repository
 from ..errors import Invalid
-from ..services import documents
+from ..services import documents, editing
 from ..services.processing import plan_job
-from .schemas import JobRequest
+from .schemas import JobRequest, PageEdit, RestoreRequest
 
 router = APIRouter(prefix="/api")
 
@@ -62,6 +62,18 @@ def get_document(request: Request, document_id: str) -> dict:
 def delete_document(request: Request, document_id: str) -> Response:
     documents.delete_document(request.app.state.db, request.app.state.settings.data_dir, document_id)
     return Response(status_code=204)
+
+
+@router.put("/documents/{document_id}/pages/{page_id}/lines")
+def save_lines(request: Request, document_id: str, page_id: str, payload: PageEdit) -> dict:
+    edits = [line.model_dump() for line in payload.lines]
+    return editing.save_page_edit(request.app.state.db, document_id, page_id, payload.revision, edits)
+
+
+@router.post("/documents/{document_id}/pages/{page_id}/restore")
+def restore_page(request: Request, document_id: str, page_id: str, payload: RestoreRequest) -> dict:
+    return editing.restore_page(request.app.state.db, document_id, page_id,
+                                payload.revision, payload.target_revision)
 
 
 @router.post("/documents/{document_id}/jobs", status_code=202)

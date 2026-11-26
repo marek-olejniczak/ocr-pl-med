@@ -4,7 +4,26 @@ from __future__ import annotations
 
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+MAX_LINES_PER_PAGE = 2000
+MAX_TEXT_LENGTH = 10_000
+
+
+class LineEdit(BaseModel):
+    id: Optional[str] = None  # None: a new line drawn by the user
+    bbox: List[float]
+    text: str = Field(default="", max_length=MAX_TEXT_LENGTH)
+
+
+class PageEdit(BaseModel):
+    revision: int = Field(ge=0)  # the revision this edit is based on
+    lines: List[LineEdit] = Field(max_length=MAX_LINES_PER_PAGE)
+
+
+class RestoreRequest(BaseModel):
+    revision: int = Field(ge=0)
+    target_revision: int = Field(ge=0)
 
 
 class JobRequest(BaseModel):
