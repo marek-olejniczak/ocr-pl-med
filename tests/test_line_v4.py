@@ -162,3 +162,19 @@ def test_v4_line_records_what_it_did():
             assert text[lig["index"]:lig["index"] + len(lig["letters"])] == lig["letters"]
     assert seen["ligature_params"] > 20
     assert seen["angle_params"] > 0
+
+
+def test_mixed_font_gives_the_extra_pool_its_share_and_balances_both():
+    from collections import Counter
+    from generate_ocr_lines import mixed_font
+
+    main = [f"hand_{i}.ttf" for i in range(50)]
+    extra = [f"google_{i}.ttf" for i in range(26)]
+    picks = [mixed_font(main, extra, 0.20, 7, i) for i in range(13_000)]
+    counts = Counter(picks)
+    assert sum(v for k, v in counts.items() if k in extra) == 2600
+    assert {counts[f] for f in main} == {208}
+    assert {counts[f] for f in extra} == {100}
+    # depends on the line number only, so parallel pieces agree
+    assert picks[5000:5100] == [mixed_font(main, extra, 0.20, 7, i) for i in range(5000, 5100)]
+    assert picks != [mixed_font(main, extra, 0.20, 8, i) for i in range(13_000)]

@@ -107,6 +107,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--count", type=int, default=50000,
                         help="Number of line images to render (default: 50000).")
     parser.add_argument("--font-dir", type=str, default="resources/fonts")
+    parser.add_argument("--extra-font-dir", type=str, default=None,
+                        help="A second font directory mixed into the set (generator v5: the "
+                             "Google fonts next to the handwriting fonts). Fonts whose file "
+                             "name is also in --font-dir are left out. Needs balanced_fonts.")
+    parser.add_argument("--extra-font-share", type=float, default=0.20,
+                        help="Share of lines written with the --extra-font-dir fonts "
+                             "(default: 0.20).")
     parser.add_argument("--resource-dir", type=str, default="resources")
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--val-frac", type=float, default=0.05,
@@ -157,6 +164,28 @@ def balanced_font(fonts: list[str], seed: int, index: int) -> str:
     order = random.Random(zlib.crc32(f"{seed}|fonts|{block}".encode())).sample(
         range(len(ordered)), len(ordered))
     return ordered[order[slot]]
+
+
+MIX_BLOCK = 100
+
+
+def mixed_font(fonts: list[str], extra: list[str], share: float, seed: int, index: int) -> str:
+    """The font of line `index` when `share` of the lines go to a second pool.
+
+    Lines are taken in blocks of 100; round(share * 100) of them, at places
+    shuffled from (seed, block), are written with the `extra` fonts and the
+    rest with `fonts`. Inside each pool every font gets the same share
+    (balanced_font over that pool's own running count). Like balanced_font,
+    the choice depends only on the line number.
+    """
+    n_extra = int(round(share * MIX_BLOCK))
+    block, slot = divmod(index, MIX_BLOCK)
+    order = random.Random(zlib.crc32(f"{seed}|mix|{block}".encode())).sample(
+        range(MIX_BLOCK), MIX_BLOCK)
+    place = order[slot]
+    if place < n_extra:
+        return balanced_font(extra, seed, block * n_extra + place)
+    return balanced_font(fonts, seed, block * (MIX_BLOCK - n_extra) + place - n_extra)
 
 
 def line_seed(seed: int, index: int, attempt: int) -> int:
@@ -528,6 +557,16 @@ def main() -> None:
         print(f"ERROR: no usable fonts in {args.font_dir}", file=sys.stderr)
         sys.exit(1)
     print(f"  {len(fonts)} fonts available")
+    extra_fonts: list[str] = []
+    if args.extra_font_dir:
+        own = {Path(f).name for f in fonts}
+        extra_fonts = [f for f in find_fonts(args.extra_font_dir)
+                       if Path(f).name not in EXCLUDED_FONTS and Path(f).name not in own]
+        if not extra_fonts:
+            sys.exit(f"ERROR: no usable fonts in {args.extra_font_dir}")
+        if not 0 < args.extra_font_share < 1:
+            sys.exit("--extra-font-share must be between 0 and 1")
+        print(f"  {len(extra_fonts)} extra fonts, {args.extra_font_share:.0%} of the lines")
 
     enabled = resolve_families(args.disable)
     pools = LinePools(args.resource_dir) if "anatomy_vocab" in enabled else None
@@ -563,6 +602,8 @@ def main() -> None:
     balanced = "balanced_fonts" in enabled
     if balanced and args.seed is None:
         sys.exit("balanced_fonts needs --seed (or --disable balanced_fonts)")
+    if extra_fonts and not balanced:
+        sys.exit("--extra-font-dir needs balanced_fonts")
     if args.start_index and not line_seeds:
         sys.exit("--start-index needs --line-seeds (otherwise pieces repeat lines)")
     index = args.start_index
@@ -574,10 +615,13 @@ def main() -> None:
                 s = seed_line(args.seed, index, attempt)
                 # Drawn apart from the line, whose draws depend on the families.
                 is_val = random.Random(s ^ 0x5EED).random() < args.val_frac
+            if extra_fonts:
+                font = mixed_font(fonts, extra_fonts, args.extra_font_share, args.seed, index)
+            else:
+                font = balanced_font(fonts, args.seed, index) if balanced else None
             image, text, meta = render_line(
                 vocab, fonts, config, apply_scan, pools=pools, enabled=enabled,
-                line_seed=s if line_seeds else None,
-                font=balanced_font(fonts, args.seed, index) if balanced else None)
+                line_seed=s if line_seeds else None, font=font)
             if image is None:
                 attempt += 1
                 skipped += 1
@@ -659,6 +703,10 @@ def main() -> None:
     card["augmentations"]["diacritic_prob"] = line_glyphs.DIACRITIC_PROB
     card["augmentations"]["ligature_prob"] = line_glyphs.LIGATURE_PROB
     card["augmentations"]["balanced_fonts"] = balanced
+    if extra_fonts:
+        card["augmentations"]["extra_font_dir"] = args.extra_font_dir
+        card["augmentations"]["extra_font_share"] = args.extra_font_share
+        card["augmentations"]["extra_fonts"] = sorted(Path(f).name for f in extra_fonts)
     if "body_size" in enabled:
         card["augmentations"]["ref_body_percent"] = line_glyphs.REF_BODY
     if "natural_spacing" in enabled:

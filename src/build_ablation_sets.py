@@ -97,8 +97,16 @@ VARIANTS["v4_200k"] = (200_000, 2032, V4_OFF,
                        "generator v4: 50 fontow odrecznych, ligatury, linia pisma, "
                        "naturalne odstepy, rowna wysokosc liter, rysowane < >, 15% krotkich slow, strzalki ->")
 LINE_SEEDS.add("v4_200k")
+# Generator v5 (2026-11): v4 with the Google fonts back as one line in five.
+# The real test set v2 added patient cards (a printed form): v4, trained on
+# handwriting fonts only, lost on them against v3 while winning on the notes.
+VARIANTS["v5_200k"] = (200_000, 2033, V4_OFF,
+                       "generator v5: v4 + 20% linii fontami Google (26), reszta 50 fontow odrecznych po rowno")
+LINE_SEEDS.add("v5_200k")
 # name -> font directory, for sets that do not use resources/fonts.
-FONT_DIRS = {"v4_200k": "resources/fonts_v4"}
+FONT_DIRS = {"v4_200k": "resources/fonts_v4", "v5_200k": "resources/fonts_v4"}
+# name -> (second font directory, share of lines written with it).
+EXTRA_FONTS = {"v5_200k": ("resources/fonts", 0.20)}
 # --only accepts these names as shorthands for a whole round.
 SETS = {
     "grupy": ["v2_800k", "v2_200k", "noA_200k", "noB_200k", "noC_200k"],
@@ -162,6 +170,8 @@ def generator_cmd(name: str, out: Path, count: int, registry) -> list[str]:
         cmd += ["--line-seeds"]
     if name in FONT_DIRS:
         cmd += ["--font-dir", FONT_DIRS[name]]
+    if name in EXTRA_FONTS:
+        cmd += ["--extra-font-dir", EXTRA_FONTS[name][0], "--extra-font-share", str(EXTRA_FONTS[name][1])]
     if registry:
         cmd += ["--registry", registry]
     return cmd
