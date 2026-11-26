@@ -29,3 +29,4 @@ zbioru jako `dataset_card.json` (foldery z danymi nie są w repo).
 | 2026-11-03 | v3_no_cursive_joins_200k | 58ecfda* | 2031 | 200000 | 189955 | generator v3 pilot: bez cursive_joins |
 | 2026-11-03 | v3_no_glyph_variants_200k | 58ecfda* | 2031 | 200000 | 189955 | generator v3 pilot: bez glyph_variants |
 | 2026-11-23 | v4_200k | 6197c3c* | 2032 | 200000 | 190173 | generator v4: 50 fontow odrecznych, ligatury, linia pisma, naturalne odstepy, rowna wysokosc liter, rysowane < >, 15% krotkich slow, strzalki -> |
+| 2026-11-26 | v5_200k | 1a3cfa2* | 2033 | 200000 | 190122 | generator v5: v4 + 20% linii fontami Google (26), reszta 50 fontow odrecznych po rowno |
