@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 import httpx
 from fastapi import APIRouter, File, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse
@@ -9,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ..db import repository
 from ..errors import Invalid
-from ..services import documents, editing
+from ..services import documents, editing, export
 from ..services.processing import plan_job
 from .schemas import JobRequest, PageEdit, RestoreRequest
 
@@ -95,6 +97,23 @@ def list_jobs(request: Request, document_id: str) -> list:
 def get_job(request: Request, job_id: str) -> dict:
     with request.app.state.db.transaction() as conn:
         return repository.get_job(conn, job_id)
+
+
+EXPORTS = {
+    "txt": (export.plain_text, "text/plain; charset=utf-8", "ocr-result.txt"),
+    "layout": (export.layout_text, "text/plain; charset=utf-8", "ocr-result-layout.txt"),
+    "json": (export.json_export, "application/json", "ocr-result.json"),
+}
+
+
+@router.get("/documents/{document_id}/export")
+def export_document(request: Request, document_id: str,
+                    format: Literal["txt", "layout", "json"] = "txt") -> Response:
+    with request.app.state.db.transaction() as conn:
+        document = repository.get_document(conn, document_id)
+    render, media_type, filename = EXPORTS[format]
+    return Response(render(document).encode("utf-8"), media_type=media_type,
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 @router.get("/documents/{document_id}/pages/{page_id}/image")
