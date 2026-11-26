@@ -20,7 +20,7 @@ def apply_page_edit(page: dict, edits: List[dict]) -> List[dict]:
     """The page's new lines after a person's edit. Pure function, no I/O.
 
     corrected: the text differs from what the model (or PDF) produced.
-    stale:     the box was moved after its text was read, so the text may no
+    stale:     a box that already had text was moved, so the text may no
                longer match the box; it stays stale until the line is re-read.
     """
     previous = {line["id"]: line for line in page["lines"]}
@@ -37,9 +37,12 @@ def apply_page_edit(page: dict, edits: List[dict]) -> List[dict]:
         seen.add(line_id)
         line = dict(previous[line_id])
         moved = bbox != line["bbox"]
+        # Stale only if the box already had text: text typed together with the
+        # move was written for the new box.
+        had_text = line["text"] != ""
         line.update(bbox=bbox, text=edit["text"],
                     corrected=edit["text"] != line["original_text"],
-                    stale=line["stale"] or (moved and edit["text"] != ""))
+                    stale=line["stale"] or (moved and had_text))
         result.append(line)
     return sort_reading_order(result)
 

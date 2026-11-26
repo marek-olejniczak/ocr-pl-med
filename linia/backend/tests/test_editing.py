@@ -142,3 +142,14 @@ def test_too_long_text_rejected(client, page):
     edits[0]["text"] = "a" * 10_001
 
     assert save(client, page, edits).status_code == 422
+
+
+def test_typing_into_moved_empty_box_is_not_stale(client, page):
+    edits = as_edits(page["lines"])
+    edits[1]["bbox"] = [12, 70, 120, 25]
+    edits[1]["text"] = "wpisane do nowej ramki"
+
+    second = save(client, page, edits).json()["lines"][1]
+
+    assert second["stale"] is False
+    assert second["corrected"] is True

@@ -286,3 +286,29 @@ def test_queue_full(client, calls, model_responses):
         assert response.json()["detail"] == "Kolejka jest pełna. Poczekaj na zakończenie zadania."
     finally:
         release.set()
+
+
+@pytest.mark.parametrize("action", ["detect", "pipeline"])
+def test_line_selection_only_for_recognize(client, calls, action):
+    document = upload(client, png_bytes()).json()
+    run_job(client, document["id"], **PIPELINE)
+    line_id = first_page(client, document["id"])["lines"][0]["id"]
+
+    response = client.post(f"/api/documents/{document['id']}/jobs",
+                           json={**PIPELINE, "action": action, "line_ids": [line_id], "replace_existing": True})
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Dla wybranych linii można tylko ponownie rozpoznać tekst."
+    assert [line["text"] for line in first_page(client, document["id"])["lines"]] == ["linia 1", "linia 2"]
+
+
+def test_missing_page_image_reports_deleted_document(client, calls, settings):
+    document = upload(client, png_bytes()).json()
+    job, plan = planned(client, document["id"], dict(PIPELINE))
+    page_id = document["pages"][0]["id"]
+    (settings.data_dir / document["id"] / f"{page_id}.png").unlink()
+
+    client.app.state.runner.run(job["id"], plan)
+
+    finished = client.get(f"/api/jobs/{job['id']}").json()
+    assert (finished["status"], finished["error"]) == ("error", "Dokument został usunięty.")

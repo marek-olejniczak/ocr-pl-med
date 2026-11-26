@@ -47,8 +47,10 @@ def plan_job(document: dict, request: dict, models: ModelClient) -> dict:
         models.profile(request.get("ocr_id"), "ocr")
 
     line_ids = set(request.get("line_ids") or [])
-    if action == "auto" and line_ids:
-        raise Invalid("Automatyczne przetwarzanie działa na całych stronach.")
+    # Detection replaces every line of a page, so a selection only makes sense
+    # for reading text again.
+    if line_ids and action != "recognize":
+        raise Invalid("Dla wybranych linii można tylko ponownie rozpoznać tekst.")
     if not line_ids <= {line["id"] for page in pages for line in page["lines"]}:
         raise Invalid("Wybrana linia nie istnieje.")
 

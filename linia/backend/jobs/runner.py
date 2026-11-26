@@ -87,9 +87,12 @@ class JobRunner:
         if page["revision"] != expected:
             raise Conflict("Strona zmieniła się od zlecenia zadania. Ponów przetwarzanie.")
 
+        image_path = page_image_path(self.data_dir, document_id, page_id)
+        if not image_path.exists():  # the document was deleted a moment ago
+            raise NotFound("Dokument został usunięty.")
         pdf_items = load_pdf_items(self.data_dir, document_id, page_id) if plan["action"] == "auto" else []
-        lines = process_page(page, page_image_path(self.data_dir, document_id, page_id), pdf_items,
-                             plan, self.models, on_stage=lambda name: update(stage=name))
+        lines = process_page(page, image_path, pdf_items, plan, self.models,
+                             on_stage=lambda name: update(stage=name))
         with self.db.transaction() as conn:
             # still checks the revision: an edit during inference wins over the job
             repository.replace_page_lines(conn, document_id, page_id, expected, lines)
