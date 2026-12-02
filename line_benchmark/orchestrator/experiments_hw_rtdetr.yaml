@@ -1,0 +1,39 @@
+# hw1 recipe on r2 rtdetr-l, same yolo_hw_mix data, so the two detectors are
+# compared after the same fine-tuning. One run, nothing tuned on the real test.
+# batch 8 and mosaic off as in r2 (see experiments.yaml); lr0 is hw1's 2e-4,
+# both models had 5e-4 in r2.
+dataset: hw_mix
+run: hw1-rtdetr
+notes: >-
+  hw1 recipe on rtdetr-l: r2 best.pt fine-tuned on handwritten_lines_coco
+  (+ aug copy) and docs_20k g100/g67, lower lr, slight rotation
+
+train_variants: [raw]
+
+defaults:
+  epochs: 15
+  imgsz: 1024
+  batch: 8
+  nbs: 64
+  conf_thresh: 0.25
+  train_flags: [--line-val, --diagnostics, --wandb]
+
+data:
+  raw:
+    yolo: dataset/yolo_hw_mix/data.yaml
+    images_root: dataset/docs_20k/images
+
+test_coco: dataset/annotations/instances_test.json
+train_coco: dataset/annotations/instances_train.json
+val_coco: dataset/annotations/instances_val.json
+
+models:
+  rtdetr-r2:
+    service: ultralytics
+    # copy of results_r2/checkpoints/docs_20k_rtdetr_ft-raw/train/weights/best.pt;
+    # the cli picks the rtdetr trainer by file name, best.pt would get the yolo one
+    weights: results_r2/rtdetr-r2.pt
+    finetune: true
+    lr0: 0.0002
+    mosaic: 0.0
+    train_args: {warmup-epochs: 1, degrees: 2}
