@@ -5,5 +5,16 @@
 
 \section{Post-processing}
 \label{sec:models-post-processing}
+[TODO]
+\begin{itemize}
+  \item correction of the recognizer output, one text line at a time
+  \item cleaning of the line, including removal of repeated phrases
+  \item only out-of-vocabulary words are considered; numbers, symbols, and abbreviations are protected
+  \item candidates generated from a dictionary within a limited edit distance
+  \item ranking with a noisy channel model (Brill and Moore) trained on the errors of our recognizer, combined with word frequencies
+  \item decision thresholds that limit damage to correct words
+  \item re-scoring of the top five candidates by the recognizer using the line image
+  \item a static variant without re-scoring, used as a reference
+\end{itemize}
 
 % TODO(Marek): write this section.

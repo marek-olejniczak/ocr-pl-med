@@ -5,5 +5,20 @@
 
 \section{OCR benchmark and metrics}
 \label{sec:eval-ocr-benchmark}
+[TODO]
+\begin{itemize}
+  \item a common benchmark for comparing recognition models on the same data
+  \item each model runs as a separate Docker service with an HTTP interface,
+        which isolates conflicting dependencies
+  \item an automated runner starts the services one by one, based on a single
+        experiment configuration file
+  \item input: cropped images of text lines with ground-truth transcriptions
+  \item metrics: character error rate (CER), word error rate (WER), exact match
+        accuracy, near-perfect match (at most one character error), and mean
+        Levenshtein distance
+  \item CER and WER computed as the total number of edits divided by the total
+        length of the ground truth; only whitespace is normalized
+  \item raw predictions, configuration, and timing saved for every run
+\end{itemize}
 
 % TODO(Marek): write this section.

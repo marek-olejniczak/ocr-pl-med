@@ -25,13 +25,13 @@ poprawiamy oba miejsca.
 | Chapter / section | Owner | Scope |
 |---|---|---|
 | **1. Introduction** | | |
-| 1.1 Motivation | Marek | Illegible handwriting in medical records, medication errors, digitization. |
-| 1.2 Problem statement | Marek | Polish handwriting: diacritics, out-of-vocabulary words, abbreviations, drug names; why this is hard. |
-| 1.3 Objectives and scope | Marek | GDPR constraint (no authentic prescriptions) and its consequences. Goal paragraph required by the faculty: 'The aim of this thesis is ...'. Scope of the pipeline. |
+| 1.1 Motivation | All | Illegible handwriting in medical records, medication errors, digitization. |
+| 1.2 Problem statement | All | Polish handwriting: diacritics, out-of-vocabulary words, abbreviations, drug names; why this is hard. |
+| 1.3 Objectives and scope | All | GDPR constraint (no authentic prescriptions) and its consequences. Goal paragraph required by the faculty: 'The aim of this thesis is ...'. Scope of the pipeline. |
 | 1.4 Division of work | All | One paragraph per author (bold name, concrete components), then tasks done jointly. Mention who wrote the training code of models that others only ran. |
-| 1.5 Thesis structure | Marek | 'The remainder of this thesis is organized as follows ...' - one or two sentences per chapter. Write last. |
+| 1.5 Thesis structure | All | 'The remainder of this thesis is organized as follows ...' - one or two sentences per chapter. Write last. |
 | **2. Background and related work** | | |
-| 2.1 Handwritten text recognition and metrics | Marek | The HTR task; CER, WER, exact match; line vs. page level. |
+| 2.1 Handwritten text recognition and metrics | All | The HTR task; CER, WER, exact match; line vs. page level. |
 | 2.2 Recognition architectures | Marek | CRNN/CTC, ViT encoder-decoder (TrOCR), PARSeq, Surya, vision-language models. Short. |
 | 2.3 Text line detection and segmentation | Michał | CNN and transformer detectors, DBNet, Kraken, struck-out text. |
 | 2.4 Synthetic data and writer adaptation | Tomasz | Synthetic handwriting (font-based, GAN-based), domain gap, writer adaptation, Polish synthetic HTR work. |
@@ -39,7 +39,7 @@ poprawiamy oba miejsca.
 | 2.6 OCR post-correction | Marek | Noisy channel, lexicon constraints, ByT5, LLM correction, medical-name catalogues. |
 | 2.7 Datasets and related systems | Jakub | Public handwriting and medical datasets (RxHandBD, PHCD, PG-HWLD, RPL), existing annotation tools and related OCR systems. |
 | **3. Problem analysis and design** | | |
-| 3.1 Requirements | Marek | Functional and non-functional requirements of the whole system. |
+| 3.1 Requirements | Jakub | Functional and non-functional requirements of the whole system. |
 | 3.2 Pipeline overview | Michał | Preprocessing, line detection, line recognition, post-processing; interfaces between stages. |
 | 3.3 Design decisions | Marek | Why line-level recognition, why synthetic data, why these model families. Link to later chapters. |
 | **4. Data** | | |
@@ -86,7 +86,7 @@ Surowiec do przepisania leży m.in. w `thesis/material/` (szkice po polsku), `no
 oraz w README modułów (`benchmark/`, `line_benchmark/`, `e2e_benchmark/`, `app/`, `training/`).
 
 **Marek**
-- Wstęp, przegląd literatury o rozpoznawaniu, LoRA i post-korekcie, projekt systemu.
+- Przegląd literatury o rozpoznawaniu, LoRA i post-korekcie, decyzje projektowe.
 - Benchmark zero-shot (~12 modeli) i jego harness; metryki OCR.
 - Opis LoRA i Surya + LoRA (ablacja datasetów, sweep hiperparametrów), PARSeq, zasoby językowe.
 - Analiza pomyłek, postprocessing i jego wyniki.
@@ -103,7 +103,7 @@ oraz w README modułów (`benchmark/`, `line_benchmark/`, `e2e_benchmark/`, `app
 - (?) Statystyka porównań (bootstrap, szum ziaren): autor do ustalenia.
 
 **Jakub**
-- Przegląd zbiorów i systemów pokrewnych, dane rzeczywiste, narzędzie do etykietowania, DVC.
+- Przegląd zbiorów i systemów pokrewnych, wymagania (3.1), dane rzeczywiste, narzędzie do etykietowania, DVC.
 - Zbiory testowe v1.2 i v1.3 (główny autor 4.2).
 - TrOCR (6.3, 7.3).
 - Aplikacja Linia (cały rozdział 8).
@@ -111,7 +111,7 @@ oraz w README modułów (`benchmark/`, `line_benchmark/`, `e2e_benchmark/`, `app
 - (?) DVC: czy opisujemy szczegółowo, czy tylko wspominamy.
 - Konspekt sekcji: `thesis/drafts/jakub/konspekt.md`.
 
-**Wspólnie:** *Division of work* (każdy swój akapit), *Limitations and negative results*,
+**Wspólnie:** wstęp (1.1–1.3, 1.5), zadanie i metryki (2.1), *Division of work* (każdy swój akapit), *Limitations and negative results*,
 podsumowanie, dodatki, krój pisma (pismo zebrał cały zespół).
 
 ## Kolizje i ustalenia
