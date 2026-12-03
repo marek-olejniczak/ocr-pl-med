@@ -44,7 +44,7 @@ poprawiamy oba miejsca.
 | 3.3 Design decisions | Marek | Why line-level recognition, why synthetic data, why these model families. Link to later chapters. |
 | **4. Data** | | |
 | 4.1 Real data and annotation | Jakub | Source documents, annotation tool, semi-automatic labeling, (?) data versioning (DVC), depth to be agreed. Include the table of all datasets: source, pages, lines, role, who uses it. |
-| 4.2 Test sets | Michał | How testset vX were built and labeled, train/test layout, splitting per page. Naming of dev set vs. testsets: see plan.md. |
+| 4.2 Test sets | Jakub (main); Michał: layout and split | Jakub: how testset vX (v1.2, v1.3) were built, labeled, corrected and versioned. Michał: train/test layout, splitting per page, leakage safeguards. Naming of dev set vs. testsets: see plan.md. |
 | 4.3 Handwriting fonts | Tomasz | Fonts created from real people's handwriting (collected by the whole team) and fonts selected from public sources; selection criteria. |
 | 4.4 Synthetic data for line detection | Tomasz | Form-filling generator, templates, paper artifacts, COCO output. |
 | 4.5 Synthetic data for OCR | Tomasz | Line generator, its versions, determinism, dataset provenance and registry. |
@@ -71,9 +71,9 @@ poprawiamy oba miejsca.
 | 7.7 End-to-end results | Michał | Whole pipeline vs. page-level ground truth. |
 | 7.8 Limitations and negative results | All | Each author: what did not work and what remains unverified. |
 | **8. Application** | | |
-| 8.1 System architecture | Michał | Model services, orchestration, model selection. |
-| 8.2 Web application | Michał | Upload, preprocessing, detection, recognition, selectable text layer. |
-| 8.3 Deployment and runtime | Michał | Hardware, latency, resource use. |
+| 8.1 System architecture | Jakub | Architecture of the Linia application: backend, database, job queue, integration with model services. |
+| 8.2 Web application | Jakub | User workflow: import, model selection, detection, recognition, manual correction, export; tests. |
+| 8.3 Deployment and runtime | Jakub | Configuration, containers, automated tests, hardware, latency, resource use. |
 | **9. Conclusions and future work** | | |
 | 9.1 Summary | All | Main results against the objectives from Chapter 1. |
 | 9.2 Future work | All | Generative synthesis, writer adaptation, learned correction. |
@@ -92,9 +92,9 @@ oraz w README modułów (`benchmark/`, `line_benchmark/`, `e2e_benchmark/`, `app
 - Analiza pomyłek, postprocessing i jego wyniki.
 
 **Michał**
-- Przegląd detekcji linii, pipeline, zbiory testowe i układ `train/`/`test/`, dane pism odręcznych (`hw-lines`).
+- Przegląd detekcji linii, pipeline, układ `train/`/`test/` i podział zbiorów testowych (część 4.2), dane pism odręcznych (`hw-lines`).
 - Benchmark detekcji linii (modele, preprocessing, HPO, ablacje), metryki detekcji, e2e.
-- Infrastruktura (kontenery, śledzenie eksperymentów), cała aplikacja.
+- Infrastruktura (kontenery, śledzenie eksperymentów).
 
 **Tomasz**
 - Dane syntetyczne w przeglądzie, kroje pisma, generator formularzy i generator linii (v1–v5).
@@ -104,8 +104,12 @@ oraz w README modułów (`benchmark/`, `line_benchmark/`, `e2e_benchmark/`, `app
 
 **Jakub**
 - Przegląd zbiorów i systemów pokrewnych, dane rzeczywiste, narzędzie do etykietowania, DVC.
-- TrOCR.
+- Zbiory testowe v1.2 i v1.3 (główny autor 4.2).
+- TrOCR (6.3, 7.3).
+- Aplikacja Linia (cały rozdział 8).
+- Część *Limitations and negative results* o anotacji i modelach pomocniczych.
 - (?) DVC: czy opisujemy szczegółowo, czy tylko wspominamy.
+- Konspekt sekcji: `thesis/drafts/jakub/konspekt.md`.
 
 **Wspólnie:** *Division of work* (każdy swój akapit), *Limitations and negative results*,
 podsumowanie, dodatki, krój pisma (pismo zebrał cały zespół).
@@ -115,6 +119,8 @@ podsumowanie, dodatki, krój pisma (pismo zebrał cały zespół).
 - **Analiza błędów (7.5):** Marek, opcjonalnie część Tomasza. Błędy kadrowania pomijamy.
 - **LoRA:** opis (2.5, 6.3) pisze Marek. Tomasz opcjonalnie dopisuje w 7.3 część o treningach, które uruchamiał.
 - **Statystyka (5.4):** autor do ustalenia (TBD).
+- **Aplikacja (rozdz. 8):** w całości Jakub (Linia).
+- **Zbiory testowe (4.2):** Jakub (v1.2, v1.3) i Michał (układ i podział).
 - **DVC (4.1, 5.5):** (?) do ustalenia, czy opisujemy szczegółowo; jeśli tak, Jakub (migracja i wersjonowanie), Tomasz (publikacja zbiorów, pliki powyżej 1 GiB), Michał (układ `train/`/`test/`).
 
 ## Do ustalenia
