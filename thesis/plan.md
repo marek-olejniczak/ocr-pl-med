@@ -65,7 +65,7 @@ poprawiamy oba miejsca.
 | 7.1 Zero-shot OCR benchmark | Marek | ~12 models, methodology, results, what was dropped and why. |
 | 7.2 Line detection | Michał | Model-family comparison, preprocessing ablation, HPO. |
 | 7.3 OCR fine-tuning | Marek | Dataset selection, hyperparameter sweep, PARSeq; Jakub adds TrOCR; (opt.) Tomasz adds a part on the many training runs he performed. |
-| 7.4 Data ablations | Tomasz | Generator versions and ablations, robustness control set. |
+| 7.4 Synthetic data: generator versions and ablations | Tomasz | Main results table of Generator v1-v5 adapters on the final testset (notes and patient cards reported separately), ablations of augmentation families, robustness control set. Section 7.3 refers here for generator-version results. |
 | 7.5 Error analysis | Marek | Character and multi-character confusions, diacritics, error dependence on line length; (opt.) Tomasz adds confusions across adapters and generator versions. |
 | 7.6 Post-processing results | Marek | Results on the testsets, ablations, risks of correcting rare valid words. |
 | 7.7 End-to-end results | Michał | Whole pipeline vs. page-level ground truth. |

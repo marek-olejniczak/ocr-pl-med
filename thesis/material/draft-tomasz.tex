@@ -1,4 +1,4 @@
-% Materiał źródłowy (po polsku): szkic wkładu Tomasza Presia (stan na 15 XI 2026, bez generatorów v4/v5), do przepisania na angielski i rozłożenia na sekcje wg plan.md. Nie jest kompilowany.
+% Materiał źródłowy (po polsku): szkic wkładu Tomasza Presia (stan na 3 XII 2026, z generatorami v4 i v5 oraz wynikami na testsecie v2), do przepisania na angielski i rozłożenia na sekcje wg plan.md. Nie jest kompilowany.
 \section{Wkład Tomasza Presia --- szkic}
 
 Roboczy zakres własnych prac do późniejszego rozwinięcia. Wyniki OCR dotyczą
@@ -8,6 +8,17 @@ walidacyjny, a nie niezależnego zbioru testowego. Od trzeciej
 wersji generatora zbiór podzielono na część roboczą (1212 linii), na której
 porównywano warianty, oraz część zamrożoną (948 linii), przeznaczoną
 na jednokrotny pomiar końcowy.
+
+Stan zbiorów oceny po 15 XI 2026: generator v4 oceniano na poprawionej
+wersji tych notatek (\texttt{test/real/v1.2}, 2972 linie: część robocza
+1903, część zamrożona 1069). Pomiar końcowy wszystkich wersji wykonano na
+zbiorze \texttt{test/real/v2}, przygotowanym w zespole: 165 stron,
+3728 linii, bez podziału na części. Zawiera on 138 stron notatek
+(2543 linie) i 27 stron kart pacjenta z drukowanym formularzem (1185 linii).
+108 stron notatek (2008 linii) pochodzi z wcześniejszego zbioru, czyli brało
+udział w decyzjach projektowych; 30 stron notatek (535 linii) i karty
+pacjenta są nowe. Wszystkie pomiary OCR wykonano na gotowych wycinkach linii
+z ręcznie oznaczonych ramek, bez detekcji linii.
 
 \begin{itemize}
 	\item \textbf{Generator dokumentów do detekcji linii:} wypełnianie
@@ -164,5 +175,96 @@ na jednokrotny pomiar końcowy.
 	poprawę dały zmiany kształtu i układu liter, a nie zakłócenia obrazu.
 	Podmiana pojedynczych liter na inne kroje nie wystarczyła tam, gdzie
 	żaden z 35 krojów nie oddaje sposobu pisania danej litery.
-\end{itemize}
 
+	\item \textbf{Czwarta wersja generatora linii:} zbiór 200\,000 linii
+	pisany wyłącznie 50 krojami utworzonymi z pisma odręcznego (9 używanych
+	od pierwszej wersji i 41 nowych), bez krojów Google. Każdy krój pisze
+	tyle samo linii. Osiem nowych przełączników: wspólna linia pisma zamiast
+	środkowania każdego znaku, ligatury z krojów (m.in. ,,ci'', ,,cz'',
+	,,rz'', ,,sz'', ,,ch'', zwykle 39 na krój, użyte w 80\% miejsc), znaki
+	,,<'' i ,,>'' rysowane dwiema kreskami, wyrównanie wysokości małych liter
+	między krojami, odstępy liter od $-18\%$ do $+18\%$ wysokości małych
+	liter, równy udział krojów, udział linii jednowyrazowych zmniejszony
+	z 34\% do 15\% oraz strzałki zapisywane wyłącznie jako ,,->''. Naprawy
+	krojów: brakujące znaki złożone z kresek tego samego kroju oraz
+	szerokość 30 znaków w 13 krojach zawyżona przez plamkę ze skanu.
+
+	\item \textbf{Wybór rodzin do czwartej wersji:} z 12 rodzin wersji drugiej
+	i trzeciej zostało 8, a 4 usunięto na podstawie badań ablacyjnych:
+	warianty liter (efekt 0.12 p.p., poniżej szumu między ziarnami) oraz
+	ścienienie i pogrubienie tuszu, odkształcenia elastyczne i symulację
+	zdjęcia telefonem (brak efektu osobno i łącznie). W czwartej wersji
+	zmieniono kilka rzeczy jednocześnie i nie wykonano ablacji, więc wynik
+	opisuje cały pakiet zmian, a nie poszczególne przełączniki.
+
+	\item \textbf{Wynik czwartej wersji na notatkach v1.2:} dwa treningi
+	na tym samym zbiorze: 10\,000 kroków (budżet wszystkich wcześniejszych
+	zbiorów 200\,000 linii) i 25\,000 kroków (jedno pełne przejście po
+	zbiorze). Na części roboczej (1903 linie) CER spadł z 0.1771 dla trzeciej
+	wersji do 0.1499 i 0.1423. Różnica w parach linia po linii dla
+	25\,000 kroków: $-3.48$ p.p. (95\% przedział ufności od $-4.09$ do
+	$-2.91$), 893 linie lepiej i 284 gorzej. Na części zamrożonej
+	(1069 linii, jeden pomiar): 0.1405 dla trzeciej wersji, 0.1091 i 0.1040
+	dla czwartej. Pomyłka ,,k'' jako ,,h'' spadła z 440 do 118, ,,cz'' jako
+	,,w'' z 65 do 8, ,,ci'' jako ,,u'' z 106 do 50. Bez poprawy: ,,ż'' jako
+	,,z'' (51 i 54), ,,ą'' jako ,,a'' (46 i 52) oraz linie do 5 znaków.
+
+	\item \textbf{Etykiety zastępcze w v1.2:} 76 linii części roboczej miało
+	etykietę \texttt{[BLANK]} lub \texttt{[NIECZYTELNE]}, a na obrazie
+	znajdował się tekst (68 to drukowane podpisy rycin lub znak wodny,
+	8 zawiera nieczytelny fragment). Każdy model uzyskiwał na nich CER
+	ok. 2.5. Bez tych linii CER części roboczej wynosi 0.1421 dla trzeciej
+	wersji i 0.1083 dla czwartej po 25\,000 kroków. W zbiorze v2 takie linie
+	są oznaczone tagami i wyłączone z pomiaru OCR.
+
+	\item \textbf{Wynik na testsecie v2, notatki (2543 linie):} Surya bez
+	dotrenowania 0.2065, pierwsza wersja danych 0.1825, druga 0.1333,
+	trzecia 0.1255, czwarta 0.0983 (10\,000 kroków) i 0.0931
+	(25\,000 kroków). Na 535 liniach z nowych stron, których nie widziała
+	żadna decyzja projektowa: 0.1871, 0.1661, 0.1043, 0.1049, 0.0851
+	i 0.0773. Kolejność wersji jest na nich taka sama poza drugą i trzecią,
+	które są nieodróżnialne (0.1043 i 0.1049).
+
+	\item \textbf{Pogorszenie na kartach pacjenta:} na 1185 liniach kart
+	(drukowany formularz z odręcznymi wpisami) czwarta wersja uzyskała CER
+	0.0879 i 0.0964, wobec 0.0564 dla trzeciej i 0.0472 dla Suryi bez
+	dotrenowania. Część odczytów była zdegenerowana: ciągi kropek, znaczniki
+	\texttt{<REG...>} i wzory \texttt{<math>}. Najbardziej prawdopodobna
+	przyczyna to usunięcie krojów Google, po którym model nie widział
+	w treningu pisma zbliżonego do druku. Przyczyny nie potwierdzono osobnym
+	eksperymentem.
+
+	\item \textbf{Piąta wersja generatora linii:} czwarta wersja z jedną
+	zmianą: 20\% linii pisze jeden z 26 krojów Google, a 80\% jeden
+	z 50 krojów odręcznych, po równo w obu grupach (40\,000 i 160\,000 linii,
+	czyli ok. 1538 linii na krój Google i 3200 na krój odręczny). Przydział
+	kroju wynika z numeru linii i ziarna, więc zbiór nadal odtwarza się
+	identycznie.
+
+	\item \textbf{Wynik piątej wersji na testsecie v2:} notatki: 0.0976
+	(10\,000 kroków) i 0.0913 (25\,000 kroków), czyli różnica wobec czwartej
+	wersji po 25\,000 kroków $-0.18$ p.p. (przedział od $-0.52$ do $+0.14$,
+	nierozstrzygnięta). Karty pacjenta: 0.0519 i 0.0715 wobec 0.0879 i 0.0964
+	dla czwartej wersji. Cały zbiór (3728 linii): 0.0846 i 0.0857, wobec
+	0.0940 dla czwartej, 0.1059 dla trzeciej i 0.1613 dla Suryi bez
+	dotrenowania. Udział linii notatek odczytanych bezbłędnie: 0.184 dla
+	Suryi i 0.337 dla piątej wersji po 25\,000 kroków.
+
+	\item \textbf{Zastrzeżenia do wyników czwartej i piątej wersji:} każdy
+	wariant trenowano raz, na jednym ziarnie, a szum między ziarnami
+	zmierzony w trzeciej wersji to ok. 0.2 p.p. Na kartach pacjenta żaden
+	dotrenowany model nie jest lepszy od Suryi bez dotrenowania. Wynik
+	0.0715 na kartach dla 25\,000 kroków pochodzi w dużej części z jednej
+	linii: 444 z 1989 błędów to linia z etykietą ,,/'', dla której model
+	zwrócił długi wzór \texttt{<math>}; bez trzech najgorszych linii jest
+	0.0524 (dla 10\,000 kroków 0.0487). Benchmark nie usuwa znaczników
+	\texttt{<math>}. 108 ze 138 stron notatek w zbiorze v2 służyło wcześniej
+	do wyboru rodzin augmentacji. Nie wykonano pomiaru pełnej ścieżki
+	z detekcją linii dla tych adapterów. Nie wybrano jeszcze wariantu
+	końcowego (10\,000 czy 25\,000 kroków).
+
+	\item \textbf{Publikacja zbiorów v4 i v5:} oba zbiory po 200\,000 linii
+	dodane do DVC na DagsHub (gałąź \texttt{generator-v5} repozytorium
+	danych) i do rejestru zbiorów; kolejka treningów i konfiguracja
+	benchmarku na gałęzi \texttt{generator-v5} repozytorium kodu.
+\end{itemize}
