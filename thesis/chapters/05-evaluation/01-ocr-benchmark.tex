@@ -1,24 +1,19 @@
 % OWNER: Marek
-% SCOPE: Benchmark harness (containerized model services), OCR metrics, per-line vs.
-% SCOPE: per-source aggregation.
-% SRC: (paths or commits of the results described here)
+% SCOPE: OCR metrics (CER, WER, exact and near-perfect match, edit distance),
+% SCOPE: normalization, per-line vs. per-source aggregation. The benchmark harness is in 5.5.2.
+% SRC: benchmark/src/metrics.py
 
-\section{OCR benchmark and metrics}
+\section{Text recognition metrics}
 \label{sec:eval-ocr-benchmark}
 [TODO]
 \begin{itemize}
-  \item a common benchmark for comparing recognition models on the same data
-  \item each model runs as a separate Docker service with an HTTP interface,
-        which isolates conflicting dependencies
-  \item an automated runner starts the services one by one, based on a single
-        experiment configuration file
-  \item input: cropped images of text lines with ground-truth transcriptions
   \item metrics: character error rate (CER), word error rate (WER), exact match
         accuracy, near-perfect match (at most one character error), and mean
         Levenshtein distance
   \item CER and WER computed as the total number of edits divided by the total
         length of the ground truth; only whitespace is normalized
-  \item raw predictions, configuration, and timing saved for every run
+  \item the same evaluator is used by the recognition benchmark
+        (Section~\ref{sec:eval-reproducibility-recognition}) and the end-to-end evaluation
 \end{itemize}
 
 % TODO(Marek): write this section.

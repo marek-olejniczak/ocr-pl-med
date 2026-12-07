@@ -51,11 +51,11 @@ poprawiamy oba miejsca.
 | 4.6 Handwritten page data | Michał | Handwritten full-page data mixed with documents for detection training. |
 | 4.7 Linguistic resources | Marek | Dictionaries and corpora: PoliMorf, NKJP, drug registry, medical lists. |
 | **5. Evaluation methodology** | | |
-| 5.1 OCR benchmark and metrics | Marek | Benchmark harness (containerized model services), OCR metrics, per-line vs. per-source aggregation. |
+| 5.1 Text recognition metrics | Marek | OCR metrics (CER, WER, exact and near-perfect match, edit distance), normalization, per-line vs. per-source aggregation. |
 | 5.2 Line detection metrics | Michał | mAP, IoU, split/merge rates, calibration; coverage vs. 1:1 matching. |
 | 5.3 End-to-end evaluation | Michał | Page-level ground truth, document-level metrics, detection-recognition interplay. |
 | 5.4 Statistical methodology | Tomasz (5.4.1); Marek (5.4.2) | 5.4.1 Line-level comparisons (Tomasz): paired bootstrap over lines, confidence intervals, seed noise, ablation design. 5.4.2 Group-level comparisons and significance tests (Marek): paired bootstrap over groups (notebook, author), permutation test, sign test. |
-| 5.5 Reproducibility and infrastructure | Michał | Containers, experiment tracking, hardware constraints, pitfalls such as synthetic validation loss vs. real CER. (?) Data versioning (DVC): in detail or only mentioned; if in detail, Jakub, Tomasz and Michał contribute parts. |
+| 5.5 Reproducibility and infrastructure | Michał (5.5.1); Marek (5.5.2) | 5.5.1 Line detection benchmark (Michał); 5.5.2 Text recognition benchmark (Marek): containerized model services, automated runner, saved outputs. Containers, experiment tracking, hardware constraints, pitfalls such as synthetic validation loss vs. real CER. (?) Data versioning (DVC): in detail or only mentioned; if in detail, Jakub, Tomasz and Michał contribute parts. |
 | **6. Models and methods** | | |
 | 6.1 Zero-shot models | Marek | Models grouped by architecture; short descriptions. |
 | 6.2 Line detectors | Michał | YOLO, RT-DETR, Faster R-CNN, Kraken, Surya detection; training setup, preprocessing, HPO. |

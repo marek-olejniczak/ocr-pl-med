@@ -1,0 +1,19 @@
+% OWNER: Marek
+% SCOPE: Benchmark harness for text recognition (containerized model services).
+% SCOPE: Subsection 5.5.2; metrics are defined in 5.1.
+% SRC: benchmark/ (autorunner.py, docker-compose.yml, experiments.yaml, orchestrator/, src/)
+
+\subsection{Text recognition benchmark}
+\label{sec:eval-reproducibility-recognition}
+[TODO]
+\begin{itemize}
+  \item a common benchmark for comparing recognition models on the same data
+  \item each model runs as a separate Docker service with an HTTP interface,
+        which isolates conflicting dependencies
+  \item an automated runner starts the services one by one, based on a single
+        experiment configuration file
+  \item input: cropped images of text lines with ground-truth transcriptions
+  \item raw predictions, configuration, and timing saved for every run
+\end{itemize}
+
+% TODO(Marek): write this subsection.
