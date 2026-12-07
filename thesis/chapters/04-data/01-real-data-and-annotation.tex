@@ -8,3 +8,16 @@
 \label{sec:data-real-data-and-annotation}
 
 % TODO(Jakub): write this section.
+[TODO - Jakub]
+
+\begin{itemize}
+  \item \textbf{Why we need real data.} Real handwritten notes are the reference for evaluation. Authentic medical records cannot be used for privacy reasons, so we use anatomical study notes and medical forms with handwritten entries.
+  \item \textbf{Sources.} Two kinds of pages: handwritten (and digitally handwritten) anatomical notes, and printed medical forms with handwritten entries. We describe how each source was obtained and what use is allowed.
+  \item \textbf{Why the data are hard.} Polish diacritics, mixed Polish, Latin and English terms, abbreviations, irregular layouts, text around diagrams and arrows, ruled or squared paper, and neighboring lines that enter a crop. We show example crops.
+  \item \textbf{Annotation tool.} A web tool which we built for our needs. It imports images and multi-page PDFs, rotates pages, lets the user draw and resize boxes, edit transcriptions, undo, zoom etc. It saves page images, line crops and annotation files.
+  \item \textbf{Annotation rules.} One box per physical. The transcription copies the visible text and does not correct it. Unreadable text follows a fixed rule.
+  \item \textbf{Model assistance.} The tool can propose boxes and text, which the annotator edits or approves. We used variety of models, mostly focusing on team's models.
+  \item \textbf{Provenance field.} Every line has a \texttt{source} value: \texttt{manual}, \texttt{auto}, \texttt{verified} or \texttt{corrected}.
+  \item \textbf{Versioning.} The dataset is stored with DVC on DagsHub, and credentials are not kept in the repository. We explain how data were moved from Git to DVC and published.
+  \item \textbf{Table of datasets.} For every dataset version: source, number of pages, number of lines, role (development or final test) and who uses it. Numbers come from the release manifests.
+\end{itemize}

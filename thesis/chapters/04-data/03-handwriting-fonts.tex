@@ -5,11 +5,43 @@
 
 \section{Handwriting fonts}
 \label{sec:data-handwriting-fonts}
-\begin{itemize}
-    \item fonts selected from public sources (google fonts)
-    \item fonts made with handwriting of real people, collected
-    \item selection criteria (synthetic fonts from google)
-    \item font sets in each data generation versions
-\end{itemize}
+% \begin{itemize}
+%     \item fonts selected from public sources (google fonts)
+%     \item fonts made with handwriting of real people, collected
+%     \item selection criteria (synthetic fonts from google)
+%     \item font sets in each data generation versions
+% \end{itemize}
 
 % TODO(Tomasz): write this section.
+Publicly available handwriting fonts are typically regular and easy to read by design. On the other hand, real handwriting, particularly medical handwriting, is neither. Because of that, we use two groups of fonts: handwriting-style fonts selected from a public collection and fonts that we built from handwriting of real people. Examples of both groups are shown in Figure~\ref{fig:font-samples}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{figures/font_samples.png}
+    \caption{The same phrase written with seven fonts selected from Google Fonts (A; from the top: Playwrite PL, Kalam, Patrick Hand, Marck Script, Indie Flower, Caveat, Mansalva) and with seven of the 50 fonts built from collected handwriting (B). Each row is one font. All rows are scaled to the same height of lowercase letters. The fonts are shown as they are, without the augmentations described in Section~\ref{sec:data-synthetic-ocr-data}}.
+    \label{fig:font-samples}
+\end{figure}
+
+\paragraph{Fonts from a public collection.}
+The public fonts come from Google Fonts~\cite{googlefonts} and are available under the SIL Open Font License~\cite{ofl2007}. We were looking for fonts that resemble ordinary handwriting with a pen and contain all Polish letters, so we downloaded 15 handwriting font families and checked each of them by hand. Bold fonts were rejected, as they look like a marker rather than a pen. Decorative and calligraphic fonts were also rejected, because they do not resemble everyday handwriting. The same applies to a font that has only capital letters. As a result, only 6 out of 15 font families were used. 
+
+\paragraph{Fonts built from collected handwriting.}
+The second group of fonts comes from people who agreed to write the whole alphabet for us.
+We have collected it mostly among our friends and family.
+Each person received a printed template from Calligraphr service~\cite{calligraphr}, with one cell for each character. We prepared the template for the needs of this project, so it contains lowercase and uppercase letters, including the Polish ones, digits, punctuation and combinations of letters, such as "cz", "rz" or "nie". 
+An example of a filled template is shown in Figure~\ref{fig:calligraphr-template}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{figures/calligraphr_template.png}
+    \caption{Two of the four pages of a filled Calligraphr template: single characters (left) and combinations of letters (right). The square markers in the corner and the QR code allow the service to locate the cells on a scan.}
+    \label{fig:calligraphr-template}
+\end{figure}
+
+The filled pages were scanned with a flatbed scanner or a phone  or, in some cases, photographed.
+Calligraphr turned every scan into a separate font file.
+The first 9 nots, together with the 6 public ones, formed the first set of 15 fonts. 
+
+\paragraph{Extending the font set.}
+The first adapter trained on data from Generator v1 (Section~\ref{sec:data-synthetic-ocr-data}), regularly confused similar letters, most often "k" with "h".
+We suspected that 15 fonts were not various enough, so the model have not seen enough ways of writing the same letter.

@@ -6,33 +6,28 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 
-% Szkielet dla pracy licencjackiej pisanej w języku polskim.
-
 \documentclass[english,bachelor,a4paper,oneside]{ppfcmthesis}
 
 
 \usepackage[utf8]{inputenc}
 \usepackage[OT4]{fontenc}
+\usepackage{tikz}
+\usetikzlibrary{positioning,fit,arrows.meta}
 
 %--------------------------------------
 % Strona tytułowa
 %--------------------------------------
 
-% Autorzy pracy, jeśli jest ich więcej niż jeden
-% wstaw między nimi separator \and
-% TODO: fill in full names and index numbers.
 \author{%
-   Marek Olejniczak \album{nr-indeksu} \and
-   Michał Pokładowski \album{nr-indeksu} \and
-   Tomasz Preś \album{nr-indeksu} \and
-   Jakub Górniak \album{nr-indeksu}}
+   Marek Olejniczak \album{160303} \and
+   Michał Pokładowski \album{160278} \and
+   Tomasz Preś \album{160305} \and
+   Jakub Górniak \album{160326}}
 \authortitle{}                                % Do not change.
 
-% TODO: final title (working title below).
-\title{Recognition of Handwritten Polish Medical Documents}
+\title{Development of an OCR system for handwritten Polish medical documents}
 
-% TODO: supervisor's title and name.
-\ppsupervisor{prof.~dr hab.~inż.~Imię Nazwisko}
+\ppsupervisor{Dr inż. Krzysztof Martyn}
 
 % Year of final submission (not graduation!)
 \ppyear{2027}                              
@@ -44,13 +39,7 @@
 \frontmatter\pagestyle{empty}%
 \maketitle\cleardoublepage%
 
-%--------------------------------------
-% Miejsce na kartę pracy dyplomowej
-%--------------------------------------
 
-\thispagestyle{empty}\vspace*{\fill}%
-\begin{center}Tutaj będzie karta pracy dyplomowej;\\oryginał wstawiamy do wersji dla archiwum PP, w pozostałych kopiach wstawiamy ksero.\end{center}%
-\vfill\cleardoublepage%
 
 %--------------------------------------
 % Spis treści
@@ -64,7 +53,6 @@
 % Rozdziały
 %--------------------------------------
 
-%Najwygodniej jeśli każdy rozdział znajduje się w oddzielnym pliku
 \mainmatter%
 \input{chapters/01-introduction}
 \input{chapters/02-background}

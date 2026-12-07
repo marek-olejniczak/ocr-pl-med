@@ -5,5 +5,10 @@
 
 \section{System architecture}
 \label{sec:app-architecture}
-
-% TODO(Jakub): write this section.
+\begin{itemize}
+  \item \textbf{Overview.} Linia is a local application for processing handwritten documents, separate from the annotation tool used to build the dataset. DEscription of architecture.
+  \item \textbf{Flow.} Import and page preparation, line detection, line crops, recognition, manual correction, export.
+  \item \textbf{Model services.} Each model has its own configuration, allowing detection and recognition models to be changed without modifying the application code. The application displays the service status and model availability (offline, unloaded, loading, ready, or error).
+  \item \textbf{Consistency and privacy.} Results from outdated jobs are ignored if the page has been edited in the meantime. Jobs interrupted by an application restart are marked as failed. Processing is performed locally by default, and sending images to external services requires user confirmation.
+  \item \textbf{Diagram.} Browser, API, storage, queue, model services.
+\end{itemize}

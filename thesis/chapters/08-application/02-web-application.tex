@@ -6,4 +6,9 @@
 \section{Web application}
 \label{sec:app-web-application}
 
-% TODO(Jakub): write this section.
+\begin{itemize}
+  \item \textbf{Workflow.} Import image or PDF, choose detector and recognizer, run detection, review and correct line text and boxes (the UI shows screenshots), undo/redo, export as TXT or JSON. Reading order assumes one column.
+  \item \textbf{Model availability.} When a model service is down, the application does not invent predictions; manual editing still works. The UI shows which models are ready.
+  \item \textbf{Protection of manual work.} Batch OCR skips lines the user corrected by hand. Re-running OCR on a corrected line asks for confirmation. Moving a recognized box marks its text stale.
+  \item \textbf{Verification.} API tests use controlled model responses and temporary storage. Browser tests (desktop and mobile) cover editing, export, and delayed responses. A table maps workflows to checks.
+\end{itemize}

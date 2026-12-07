@@ -1,8 +1,115 @@
 % OWNER: Michał
 % SCOPE: mAP, IoU, split/merge rates, calibration; coverage vs. 1:1 matching.
-% SRC: (paths or commits of the results described here)
+% SRC: line_benchmark/evaluation/metrics.py, line_benchmark/evaluation/evaluate.py
 
 \section{Line detection metrics}
 \label{sec:eval-detection-metrics}
 
 % TODO(Michał): write this section.
+Standard detection metrics only tell how many lines the model has found, but they do not show how a given error affects OCR model's recognition.
+That is why we use two groups of evaluation metrics: standard detection metrics and line-level detection metrics, specifically defined by us for this thesis.
+
+\paragraph{Standard metrics.}
+Predicted box is matched with the ground truth line if their IoU is at least 0.5.
+IoU is defined as
+\begin{equation}
+  \mathrm{IoU}(A, B) = \frac{|A \cap B|}{|A \cup B|},
+  \label{eq:iou}
+\end{equation}
+where $A$ is the predicted box and $B$ is the ground-truth box.
+The matching is one-to-one and it starts from the predictions with the highest confidence.
+Figure~\ref{fig:iou-examples} depicts that at the threshold of 0.5 both tight and fairly loose boxes are counted as correct.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/iou_examples.jpg}
+  \caption{Examples of a tight (a) and a loose (b) predicted box. Both count as correct at the IoU threshold of 0.5.}
+  \label{fig:iou-examples}
+\end{figure}
+
+From the matches we calculate precision, recall and $F_1$ score with the default confidence threshold of 0.25.
+We describe the method of choosing the threshold in Section~\ref{sec:experiments-line-detection}.
+Per each page we sum up the numbers, so the pages with large number of lines have bigger impact on the result.
+Additionally we calculate mAP$_{50}$ and mAP$_{50:95}$ with the use of \texttt{pycocotools} library.
+% TODO(Michał): citation for COCO, formula and citation for mAP.
+These two metrics summarize the results for many confidence thresholds at the same time, so they do not belong to one specific value.
+
+Moreover, on testset v2, IoU values depend on hand annotations.
+The pages were labeled by several people, meaning that all of them could select different margins around the text.
+This largely affects IoU of text lines, because they are long and have small heights, so even a small difference in box height has a large impact on IoU values.
+The lower IoU does not always mean that the prediction is worse.
+In the synthetic dataset the boxes were generated automatically, so this problem does not appear there.
+
+\paragraph{Line-level metrics.}
+We defined three types of errors.
+Each of them is reported as a percentage of all ground-truth lines.
+The examples are shown in Figure~\ref{fig:line-errors}.
+
+\begin{itemize}
+  \item \textbf{Split line:}
+    at least two predictions lie mostly inside one line, which means that at least 50\% of the area of each prediction is inside it.
+    The text of such line reaches the OCR model in pieces.
+  \item \textbf{Merged lines:}
+    one prediction covers at least 50\% of the area of two or more lines, and every line covered in this way is counted.
+    Their text ends up mixed in one crop.
+  \item \textbf{Missed line:}
+    the line has no matching prediction, is not split, and less than 25\% of its area is covered by any prediction.
+    The text is lost.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/line_errors.jpg}
+  \caption{Examples of line-level errors: (a) split line, (b) missed line, (c) and (d) merged lines. Ground truth is marked with a solid blue line and predictions with a dashed orange line. In (a), (c) and (d) only the boxes involved in the error are shown.}
+  \label{fig:line-errors}
+\end{figure}
+
+A missed line is not the same as a line missing from recall.
+A poorly fitted box with IoU below 0.5 lowers recall, yet the text it covers may still partially reach the OCR model.
+This is why the share of missed lines is usually lower than $1 - \mathrm{recall}$.
+The categories are also not mutually exclusive: a split line, for instance, may still have a matching prediction if one of its fragments covers most of the line, resulting in percentages not adding up to 100\%.
+
+\paragraph{Usefulness of these metrics.}
+Precision, recall and $F_1$ score treat all errors roughly equally, whereas in an OCR pipeline their consequences differ considerably.
+The most severe type of error is a missed line, because its text never reaches the OCR model and it cannot be recovered.
+Merged lines are almost as problematic, particularly when one line is located directly below another.
+Such prediction is poorly processed by the OCR models we use for they are designed to read a single line.
+A crop containing two lines tends to produce interleaved or incomplete text.
+Merging lines placed side by side is less harmful, as the words preserve their left-to-right order, although separate fields of a form may be joined together.
+A split line is the least harmful out of these.
+All words remain readable, and the fragments can be reassembled based on their position.
+The main risks are a cut through the middle of a word or fragments returned in the wrong order.
+
+As a consequence, two detectors with a similar $F_1$ may differ significantly in their usefulness for OCR, and the line-level metrics reveal which aspect of a given model needs improvement.
+% TODO(Michał): after the end-to-end evaluation, describe whether these errors really affect the whole pipeline (Section 5.3).
+
+\paragraph{Additional measures.}
+The median IoU of matched boxes indicates how closely the boxes fit the lines, which is relevant because these boxes are subsequently used to crop the images passed to the OCR model.
+On the synthetic data, we additionally compute recall separately for each line type: printed text, filled-in entries, handwriting and stamps.
+An analogous breakdown of precision is not possible since predictions were not labeled per line type.
+Calibration is assessed with the expected calibration error (ECE) over 10 bins, which measures whether the confidence of the model is consistent with the actual proportion of correct boxes.
+% TODO(Michał): citation for ECE.
+Finally, we report the processing time per page, because it shows the cost of using the model.
+
+\paragraph{Common evaluator.}
+When two frameworks report an $F_1$ score, the numbers appear comparable, even though each framework applies its own matching rules and default thresholds.
+To ensure that differences measured by us are rooted in actual results and not in the way that they are calculated, we implemented a single evaluator shared by all models.
+
+The key decision was to separate prediction from the evaluation.
+Each model writes its predictions to a COCO-format file once and the evaluator compares this file with the ground truth.
+YOLO, RT-DETR and Faster R-CNN store even highly uncertain boxes (down to a 0.001 confidence).
+This may seem wasteful but in fact it allows the threshold to be changed later without running the model again.
+
+This decision actually proved valuable in the case of RT-DETR.
+At the common threshold of 0.25, it achieved the lowest $F_1$ score among the fine-tuned models (0.810), despite having the highest mAP.
+The saved predictions allowed us to discover the cause -- RT-DETR was predicting multiple overlapping boxes on the same line.
+Once these were merged, its $F_1$ score rose to 0.887 without any additional training (Section~\ref{sec:experiments-line-detection}).
+The result refers to the synthetic data.
+
+Kraken was more difficult, since it does not return a confidence score for individual lines.
+All of its predictions were assigned a value of 1.0, hence its precision and recall is comparable with those of the other models, whereas its mAP and ECE is not.
+
+Testset v2 needed one more rule.
+Certain regions, such as black bars covering personal data, are not text lines, yet a detector may reasonably mark them.
+We labeled such regions as \#ignore so the prediction that lies at least half inside one of them is not counted as error.
+Given that every result in this thesis depends on this code, we also verified the metric functions with unit tests on small examples with known outcomes.

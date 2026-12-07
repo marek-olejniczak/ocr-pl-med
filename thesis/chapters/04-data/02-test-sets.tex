@@ -1,4 +1,4 @@
-% OWNER: Jakub (main); Michał: train/test layout and split
+% OWNER: Jakub & Michał
 % SCOPE: How testset vX were built and labeled, train/test layout, splitting per page.
 % SCOPE: Naming of dev set vs. testsets: see plan.md.
 % SRC: (paths or commits of the results described here)
@@ -6,4 +6,17 @@
 \section{Test sets}
 \label{sec:data-test-sets}
 
-% TODO(Jakub): write this section; TODO(Michał): layout and split.
+% TODO(Jakub): write this section.
+
+[TODO - Jakub]
+
+\begin{itemize}
+  \item \textbf{Goal.} Explain how the real test sets were built, so that results can be reproduced and compared.
+  \item \textbf{Working versions v1 to v1.3.} These were working versions used while we corrected the annotations. We describe them briefly.
+  \item \textbf{Final version (testset v2).} The set used for final reporting: 165 pages of notes and patient cards, all used for testing.
+  \item \textbf{What was left out of v2.} Photos of a grid notebook labeled word by word, and patient-card forms already seen in training.
+  \item \textbf{Special label tags.} Non-text items (bars, signatures, figures) are marked as ignored. Real lines with unknown text and illegible fragments are kept for detection but not used for OCR scoring.
+  \item \textbf{Comparison table.} One row per version: pages, lines, changed pages, splits, and Git and DVC identifiers, all from the manifests. Working versions are marked as such.
+  \item \textbf{Role of each version.} Working versions served development and correction. Only v2 is used for final numbers. Older results that used earlier versions are labeled with the version they used.
+  \item \textbf{Layout and split.} Layout of the \texttt{train/} and \texttt{test/} folders, the page-level split, and the safeguards against leakage between training and test data. The data used for the auxiliary TrOCR are kept apart from the final evaluation.
+\end{itemize}

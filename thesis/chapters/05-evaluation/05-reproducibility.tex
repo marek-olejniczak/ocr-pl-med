@@ -7,4 +7,96 @@
 \section{Reproducibility and infrastructure}
 \label{sec:eval-reproducibility}
 
-% TODO(Michał): write this section.
+The line detection benchmark combines four frameworks, each with its own dependencies, data formats and default settings.
+Figure~\ref{fig:architecture} shows its components and the flow of data between them.
+
+\begin{figure}[htbp]
+  \centering
+  \definecolor{ours}{HTML}{E67800}
+  \begin{tikzpicture}[
+      font=\small,
+      node distance=6mm and 4mm,
+      box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=10mm, inner sep=3pt},
+      ours/.style={box, fill=ours!18},
+      sub/.style={font=\scriptsize\color{black!65}},
+      arr/.style={-{Stealth[length=2mm]}, draw=black!70},
+    ]
+    \node[box, minimum width=34mm] (config) {Configuration file\\[-1pt]{\scriptsize\color{black!65}models and data variants}};
+    \node[ours, minimum width=30mm, left=10mm of config] (data) {Dataset\\[-1pt]{\scriptsize\color{black!65}images and annotations}};
+    \node[ours, minimum width=34mm, below=of config] (orch) {Orchestrator\\[-1pt]{\scriptsize\color{black!65}train, predict, evaluate}};
+
+    \node[box, below=10mm of orch, minimum width=22mm] (d2) {Detectron2\\[-1pt]{\scriptsize\color{black!65}Faster R-CNN}};
+    \node[box, left=of d2, minimum width=36mm] (ultra) {Ultralytics\\[-1pt]{\scriptsize\color{black!65}YOLOv8n, YOLO11n, RT-DETR}};
+    \node[box, right=of d2, minimum width=16mm] (kraken) {Kraken};
+    \node[box, right=of kraken, minimum width=16mm] (surya) {Surya};
+    \node[draw=black!50, dashed, rounded corners=2pt, inner sep=3mm, fit=(ultra)(surya),
+          label={[font=\scriptsize, anchor=south east]north east:Docker containers}] (docker) {};
+
+    \node[box, below=10mm of d2.south -| orch, minimum width=34mm] (pred) {Predictions\\[-1pt]{\scriptsize\color{black!65}common COCO format}};
+    \node[box, below=10mm of ultra, minimum width=34mm] (wandb) {Weights \& Biases\\[-1pt]{\scriptsize\color{black!65}settings, curves, weights}};
+    \node[ours, below=of pred, minimum width=34mm] (eval) {Common evaluator};
+    \node[box, right=10mm of eval, minimum width=22mm] (metrics) {Metrics};
+
+    \draw[arr] (config) -- (orch);
+    \draw[arr] (orch) -- (docker.north -| orch);
+    \draw[arr] (data) -- (data |- docker.north);
+    \draw[arr] (docker.south -| pred) -- (pred);
+    \draw[arr] (docker.south -| wandb) -- node[right, font=\scriptsize\color{black!65}] {training logs} (wandb);
+    \draw[arr] (pred) -- (eval);
+    \draw[arr] (eval) -- (metrics);
+    \draw[arr] (data.west) -- ++(-4mm,0) |- node[pos=0.75, above, font=\scriptsize\color{black!65}] {ground truth} (eval.west);
+  \end{tikzpicture}
+  \caption{Components of the line detection benchmark and the flow of data between them. The parts we implemented are marked with orange color.}
+  \label{fig:architecture}
+\end{figure}
+
+\paragraph{Containers}
+Each framework runs in separate Docker container, because their dependencies conflict with each other. % TODO(Michał): cytat do dockera?
+Ultralytics is used for YOLOv8n, YOLO11n and RT-DETR, Detectron2 for Faster R-CNN and the remaining two containers are for Kraken and Surya.
+All containers expose the same simple command-line interface with two commands: train and predict.
+Surya only uses the second command, because we use it exclusively in the zero-shot setting.
+The containers acquire data from a shared directory and all of them write their predictions in COCO format. % TODO(Michał): cytat coco
+As a result, the rest of the benchmark does not need the information about which framework the model comes from.
+
+\paragraph{Orchestrator}
+All experiments have the same structure -- they are described in a single configuration file as a matrix of models and data variants.
+For each combination the orchestrator runs training, prediction and evalutation, and it is made in such way that the steps that have already finished are skipped and a failure of one job does not stop the others.
+Also prediction can be resumed, if interrupted, but that's not true for the training phase.
+
+\paragraph{Hardware}
+% TODO(Michał): NIE WIEM CZY TU CZY GDZIEŚ GLOBALNIE TEGO NIE OPISZEMY? - DATARABIIT + Marek od japońca
+
+\paragraph{Experiment tracking}
+Since we were not sure how many training runs we were going to run, we had to be prepared to know exactly where each result came from.
+In order to do so, all runs (except Kraken) were logged in Weights \& Biases (W\&B). % TODO(Michał): cytacik
+For every run we stored the full training configuration along with the git commit of the code.
+For Ultralytics runs we have also included the dataset fingerprint, which consists of the number of images in each split and a checksum of their file names.
+With those information it is possible to check whether two results come from the same code and the same pages.
+
+% TODO(Michał): [subparagraph?] Training logging
+During training, we logged the losses and validation metrics, along with the time for each epoch and the usage of the GPU.
+For the Ultralytics models, the line-level metrics (Section~\ref{sec:eval-detection-metrics}) were also calculated after every epoch, and every 10 epochs a few validation pages were saved with ground-truth and predicted boxes, so we could visually how the model improves.
+After training, the model weights were uploaded, so that each model could be downloaded and evaluted again later.
+
+To further organize the experiment history, we grouped the runs by dataset and expermient series.
+For instance: the second benchmark run, or the hyperparameters optimization run.
+We implemented this after the first benchmark run, when we realised that multiple runs are hard to distinguish, because of their same name.
+The configuration and epoch times were additionally saved as files alongside weights, so the most important information does not depend on an external service.
+
+This proved very useful in practice.
+The constant learning rate of Faster R-CNN, described in below section, was first noticed on a chart in W\&B.
+Furthermore, the stored weights allowed us to evaluate older models on testsetv2 without retraining them.
+
+\paragraph{Development and test data}
+The synthetic validation set (Section~\ref{sec:data-synthetic-detection-data}) turned out to be a poor predictor of the results on real documents.
+The first detector trained only on synthetic forms reached $F_1$ score of 0.860 on the synthetic test set, but only 0.672 on testset v2 (165 pages) (Section~\ref{sec:experiments-line-detection}). % TODO(Michał): test(val?), ile stron? -> test set, 2952 pages
+A model that looks almost perfect on synthetic data can, as it was proven, fail on real pages.
+
+For this reason, we used the earlier versions of the real test set (from v1 to v1.3) as development sets.
+Based on the observed weaknesses of the models on those, we chose the confidence threshold and decided on the fine-tuning on handwritten pages (Section~\ref{sec:data-handwritten-pages}). % TODO(Michał): odnośnik do bengalskiego i IAM datasetu
+Testset v2 is the final version, used for reported results.
+However it should be noted that the testset v2 is not independent from development sets, as it contains them; so only 30 notes and 27 patient cards are new.
+% TODO(Michał): tu chciałbym napisać, że na podstawie wyników na testset v2 wybraliśmy docelowy model, ale w sumie lepiej by było wybrać ten docelowy na podstawie e2e benchmarku, ktory jest TODO
+
+\paragraph{Encountered problems}
+% TODO(Michał): ZOSTAWIAM JAKO TODO, bo niektóre z problemów nie mają solva - trzeba będzie puścić chyba kilka eksperymentów jeszcze, zapomniałem sorki.
