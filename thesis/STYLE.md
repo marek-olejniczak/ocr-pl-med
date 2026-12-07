@@ -90,8 +90,8 @@ Konwencje w tej sekcji to nasza decyzja dla tego tematu.
 
 ## 8. Praca z gitem
 - Branch `praca`; krótkie commity z prefiksem rozdziału (`ch4: ...`).
-- Po uzgodnieniu struktury pracujemy w Overleaf; repo jest źródłem kodu, wyników
-  i notatek.
+- Tekst piszemy w Overleaf; repo jest źródłem kodu, wyników i notatek (pliki `.md`
+  trzymamy tylko w repo).
 - Nie commitujemy plików pomocniczych LaTeX (`.aux`, `.log`, `.pdf` builda).
 
 ## 9. Pytania otwarte

@@ -44,7 +44,7 @@ poprawiamy oba miejsca.
 | 3.3 Design decisions | Marek | Why line-level recognition, why synthetic data, why these model families. Link to later chapters. |
 | **4. Data** | | |
 | 4.1 Real data and annotation | Jakub | Source documents, annotation tool, semi-automatic labeling, (?) data versioning (DVC), depth to be agreed. Include the table of all datasets: source, pages, lines, role, who uses it. |
-| 4.2 Test sets | Jakub (main); Michał: layout and split | Jakub: how testset vX (v1.2, v1.3) were built, labeled, corrected and versioned. Michał: train/test layout, splitting per page, leakage safeguards. Naming of dev set vs. testsets: see plan.md. |
+| 4.2 Test sets | Jakub & Michał | Jakub: how testset vX (v1.2, v1.3) were built, labeled, corrected and versioned. Michał: train/test layout, splitting per page, leakage safeguards. Naming of dev set vs. testsets: see plan.md. |
 | 4.3 Handwriting fonts | Tomasz | Fonts created from real people's handwriting (collected by the whole team) and fonts selected from public sources; selection criteria. |
 | 4.4 Synthetic data for line detection | Tomasz | Form-filling generator, templates, paper artifacts, COCO output. |
 | 4.5 Synthetic data for OCR | Tomasz | Line generator, its versions, determinism, dataset provenance and registry. |
@@ -127,6 +127,7 @@ podsumowanie, dodatki, krój pisma (pismo zebrał cały zespół).
 - Nazwy zbiorów: `testset vX` (zbiory rzeczywiste do oceny) oraz zbiór roboczy ręcznie
   oznaczonych linii (część robocza i zamrożona). Do rozstrzygnięcia przez Michała
   i Tomasza; do czasu decyzji sekcja 4.1 zawiera tabelę wszystkich zbiorów z opisem roli.
-- Liczba autorów i numery indeksów, finalny tytuł, promotor (`main.tex`).
+- 7.3: czy dodajemy (opt.) akapit i małą tabelę o modelu pomocniczym podpowiadającym
+  transkrypcje w narzędziu do etykietowania (dopisane w Overleafie jako punkt zarysu).
 - Pominięte wątki (poza zakresem pracy): Qwen3-VL przez Ollama, zbiory `licence_plates`,
   `noisy_synthetic_medical`, gałąź `messenger_data`.
