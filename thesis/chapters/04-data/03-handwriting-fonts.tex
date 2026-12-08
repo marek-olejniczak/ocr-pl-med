@@ -1,24 +1,18 @@
 % OWNER: Tomasz
 % SCOPE: Fonts created from real people's handwriting (collected by the whole team) and
 % SCOPE: fonts selected from public sources; selection criteria.
-% SRC: (paths or commits of the results described here)
+% SRC: text-gen: src/fill_form.py (EXCLUDED FONTS), resources/fonts, resources/fonts_v4
+% SRC: scripts/thesis_fonts_figure.py
 
 \section{Handwriting fonts}
 \label{sec:data-handwriting-fonts}
-% \begin{itemize}
-%     \item fonts selected from public sources (google fonts)
-%     \item fonts made with handwriting of real people, collected
-%     \item selection criteria (synthetic fonts from google)
-%     \item font sets in each data generation versions
-% \end{itemize}
 
-% TODO(Tomasz): write this section.
 Publicly available handwriting fonts are typically regular and easy to read by design. On the other hand, real handwriting, particularly medical handwriting, is neither. Because of that, we use two groups of fonts: handwriting-style fonts selected from a public collection and fonts that we built from handwriting of real people. Examples of both groups are shown in Figure~\ref{fig:font-samples}.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
     \centering
-    \includegraphics[width=\linewidth]{figures/font_samples.png}
-    \caption{The same phrase written with seven fonts selected from Google Fonts (A; from the top: Playwrite PL, Kalam, Patrick Hand, Marck Script, Indie Flower, Caveat, Mansalva) and with seven of the 50 fonts built from collected handwriting (B). Each row is one font. All rows are scaled to the same height of lowercase letters. The fonts are shown as they are, without the augmentations described in Section~\ref{sec:data-synthetic-ocr-data}}.
+    \includegraphics[width=0.8\linewidth]{figures/font_samples.png}
+    \caption{The same phrase written with seven fonts selected from Google Fonts (A; from the top: Playwrite PL, Kalam, Patrick Hand, Marck Script, Indie Flower, Caveat, Mansalva) and with seven of the 50 fonts built from collected handwriting (B). Each row is one font. All rows are scaled to the same height of lowercase letters. The fonts are shown as they are, without the augmentations described in Section~\ref{sec:data-synthetic-ocr-data}.}
     \label{fig:font-samples}
 \end{figure}
 
@@ -27,21 +21,51 @@ The public fonts come from Google Fonts~\cite{googlefonts} and are available und
 
 \paragraph{Fonts built from collected handwriting.}
 The second group of fonts comes from people who agreed to write the whole alphabet for us.
-We have collected it mostly among our friends and family.
-Each person received a printed template from Calligraphr service~\cite{calligraphr}, with one cell for each character. We prepared the template for the needs of this project, so it contains lowercase and uppercase letters, including the Polish ones, digits, punctuation and combinations of letters, such as "cz", "rz" or "nie". 
+We collected the samples mostly among our friends and family.
+Each person received a printed template from the Calligraphr service~\cite{calligraphr}, with one cell for each character. We prepared the template for the needs of this project, so it contains lowercase and uppercase letters, including the Polish ones, digits, punctuation and combinations of letters, such as ``cz'', ``rz'' or ``nie''. 
 An example of a filled template is shown in Figure~\ref{fig:calligraphr-template}.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
     \centering
-    \includegraphics[width=\linewidth]{figures/calligraphr_template.png}
-    \caption{Two of the four pages of a filled Calligraphr template: single characters (left) and combinations of letters (right). The square markers in the corner and the QR code allow the service to locate the cells on a scan.}
+    \includegraphics[width=0.55\linewidth]{figures/calligraphr_template.png}
+    \caption{Two of the four pages of a filled Calligraphr template: single characters (left) and combinations of letters (right). The square markers in the corners and the QR code allow the service to locate the cells on a scan.}
     \label{fig:calligraphr-template}
 \end{figure}
 
-The filled pages were scanned with a flatbed scanner or a phone  or, in some cases, photographed.
+The filled pages were scanned with a flatbed scanner or a phone or, in some cases, photographed.
 Calligraphr turned every scan into a separate font file.
-The first 9 nots, together with the 6 public ones, formed the first set of 15 fonts. 
+The first 9 fonts, together with the 6 public ones, formed the first set of 15 fonts. 
 
 \paragraph{Extending the font set.}
-The first adapter trained on data from Generator v1 (Section~\ref{sec:data-synthetic-ocr-data}), regularly confused similar letters, most often "k" with "h".
-We suspected that 15 fonts were not various enough, so the model have not seen enough ways of writing the same letter.
+The first adapter, trained on data from Generator v1 (Section~\ref{sec:data-synthetic-ocr-data}), regularly confused similar letters, most often ``k'' with ``h''.
+We suspected that 15 fonts were not varied enough, so the model had not seen enough ways of writing the same letter. 
+To add more variety, we went back to Google Fonts and checked 53 more fonts. We selected 20 of them, which matched the criteria defined earlier. 
+This gave 26 public fonts and 35 fonts in total.
+
+Some letters are written in a way that no public font would show, so extending just the public set did not completely solve our problems. 
+Before Generator v4 we collected 41 more filled templates. Together with the first 9, this gave us a total of 50 fonts built from handwriting.
+
+\paragraph{Font sets in the generator versions.}
+After each round of training we drew conclusions and adjusted the generator. The font set was one of the things that changed. 
+Table~\ref{tab:font-sets} shows the fonts used by each version of the line generator (Section~\ref{sec:data-synthetic-ocr-data}). 
+Generators v2 and v3 used the extended set of public fonts with the first 9 collected ones.
+Generator v4 was a study in which only the 50 fonts built from handwriting were used, with no public fonts at all.
+Generator v5 combined both groups. Public fonts writing 20\% of the lines and the collected fonts writing the rest.
+The reasons for these changes and their effect on the results are described in Section~\ref{sec:experiments-data-ablations}.
+The form generator (Section~\ref{sec:data-synthetic-detection-data}) used the same 15 fonts as Generator v1.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Number of fonts used by each version of the line generator.}
+    \label{tab:font-sets}
+    \begin{tabular}{lrrr}
+        \toprule
+        Generator & Public fonts & Collected fonts & Total \\
+        \midrule
+        v1      & 6 & 9 & 15 \\
+        v2, v3  & 26 & 9 & 35 \\
+        v4      & 0 & 50 & 50 \\
+        v5      & 26 & 50 & 76 \\
+        \bottomrule 
+    \end{tabular}
+\end{table}

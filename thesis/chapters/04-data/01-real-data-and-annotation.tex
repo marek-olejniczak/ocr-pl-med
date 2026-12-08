@@ -7,14 +7,71 @@
 \section{Real data and annotation}
 \label{sec:data-real-data-and-annotation}
 
-% TODO(Jakub): write this section.
+% TODO(Jakub): write this section. jedziesz jakub wierze w ciebie
 [TODO - Jakub]
 
 \begin{itemize}
-  \item \textbf{Why we need real data.} Real handwritten notes are the reference for evaluation. Authentic medical records cannot be used for privacy reasons, so we use anatomical study notes and medical forms with handwritten entries.
-  \item \textbf{Sources.} Two kinds of pages: handwritten (and digitally handwritten) anatomical notes, and printed medical forms with handwritten entries. We describe how each source was obtained and what use is allowed.
-  \item \textbf{Why the data are hard.} Polish diacritics, mixed Polish, Latin and English terms, abbreviations, irregular layouts, text around diagrams and arrows, ruled or squared paper, and neighboring lines that enter a crop. We show example crops.
-  \item \textbf{Annotation tool.} A web tool which we built for our needs. It imports images and multi-page PDFs, rotates pages, lets the user draw and resize boxes, edit transcriptions, undo, zoom etc. It saves page images, line crops and annotation files.
+  \subsection{Why we need real data}
+  \label{sec:data-why-real}
+  The goal of the entire system is to correctly recognize real handwritten text in Polish medical documents. Individual's handwritten text differs from person to person: people write with a different letter size, slop or even a speed. Each of them also connects letters in their own, different way. For this reason, the system needs to be evaluated on real handwritten data to obtain results that reflect its actual performance.
+
+  The problem with synthetic handwriting is simple: it only imitate the way real people write. It can reproduce different letter shapes and writing styles, but real handwriting is much less predictable as every person has their own habits, and even the same person does not write exactly the same way every time. Real documents also contain things that a generator does not produce, such as corrections, crossed-out words, arrows and notes written in the margin. This is why testing on real handwritten samples is essential.
+  \subsection{Sources}
+  \label{sec:data-sources}
+  Our data come in two kinds.
+
+  \paragraph{Anatomy notes.}
+  The first kind are handwritten notes from anatomy classes, written by medical students.
+  A small part of them was written on paper and scanned, but most were written on a tablet.
+  We collected the notes from 5 people, with their consent.
+
+  \paragraph{Patient cards.}
+  The second kind are anonymized patient cards.
+  These are printed and scanned forms, filled in by hand with data about the patient.
+
+ \subsection{Why the data are hard}
+\label{sec:data-hard}
+
+Our data are difficult for several reasons.
+Figure~\ref{fig:data-hard-crops} shows examples of each. % TODO(Jakub): figura z cropami
+
+\paragraph{Differences in handwriting.}
+Every person writes differently, so the same letter can look very different in two people's notes.
+A small ``ś'' written by one person can look the same as a capital ``S'' written by another, and the same applies to ``I'' and ``l''.
+Such a letter can be recognized only from its context, not from its shape.
+Our notes come from 5 people, so they show only a part of the possible handwriting styles.
+
+\paragraph{Polish letters.}
+The letter ``ę'' is often written almost the same as ``e'', and ``ś'' often does not differ from ``s''.
+In Polish this changes the meaning of a word.
+For example, ``ja'' (I) and ``ją'' (her) are two different words.
+
+\paragraph{Medical language.}
+Latin words are often written right next to their Polish equivalents. % TODO(Jakub): przykład
+This means that one line contains words from two languages.
+Latin words do not appear in an ordinary Polish dictionary, so they are much harder to decipher.
+
+\paragraph{Page layout.}
+The layout of the pages is never the same.
+Text is often written at an angle, next to drawings and arrows, and most of the time it cannot be split into even lines.
+As a result, a line of text is not a regular rectangle, and it is difficult to define its boundaries when selecting it.
+Lines of text are also close to each other, so a crop of one line often contains pieces of the neighboring lines. % TODO(Jakub): przykład
+We describe how we handled this during annotation in Section~\ref{sec:data-rules}. % TODO(Jakub): label
+  
+  \item \textbf{Annotation tool.} A web tool which we built for our needs. It imports images and multi-page PDFs, rotates pages, lets the user draw and resize boxes, edit transcriptions, undo, zoom etc. It saves page images, line crops and annotation files.  
+
+  Aby z powyższych danych zrobić użytek musieliśmy je odpowiednio, ręcznie oznaczyć. Każda linijka takiego tekstu musiała wyjść spod ręki człowieka. Aby ułatwić sobie ten proces, stworzyliśmy nasz własny labeling tool.
+  Od narzędzia oczekiwaliśmy kilku rzeczy.
+  - Musi przyjmować skany i fotografie, także z wielostronnicowych plików PDF.
+  - Musi pozwalać szybko zaznaczać każdą linię prostokątem i pozwalać wpisać jej tekst.
+  - Musi działać lokalnie, bez wysyłania stron do zewnętrznych usług.
+  - Musi zapisywać dane w formie, z której od razu można korzystać przy uczeniu i ocenie modeli: tabeli CSV z transkrypcjami i współrzędnymi prostokątów oraz osobnych obrazów z wyciętymi liniami.
+  
+
+
+
+
+  
   \item \textbf{Annotation rules.} One box per physical. The transcription copies the visible text and does not correct it. Unreadable text follows a fixed rule.
   \item \textbf{Model assistance.} The tool can propose boxes and text, which the annotator edits or approves. We used variety of models, mostly focusing on team's models.
   \item \textbf{Provenance field.} Every line has a \texttt{source} value: \texttt{manual}, \texttt{auto}, \texttt{verified} or \texttt{corrected}.
