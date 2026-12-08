@@ -2,13 +2,21 @@
 \label{chap:eval}
 [TODO]
 \begin{itemize}
-  \item how we evaluate text recognition, line detection, and the whole pipeline
-  \item metrics used in each case
-  \item statistical methods used to compare results
-  \item infrastructure and reproducibility of experiments
+  \item Still need to be finished and we need to settle on the end2end part as it is not clear yet.
 \end{itemize}
 
-% TODO(chapter lead, see plan.md): short chapter introduction (what and why); write when the sections are done.
+% TODO(chapter lead)
+Although an OCR system is in practice treated as a whole, its components work, and make errors, separately.
+That is also why it cannot be evaluated based on a single result or metric.
+Instead, the quality of its line detection and of the recognized text should be measured separately.
+Only after we know what to expect from each modular component of the pipeline can we test it in an end-to-end manner.
+
+In this chapter, we define the metrics for recognition (Section~\ref{sec:eval-ocr-benchmark}), detection (Section~\ref{sec:eval-detection-metrics}), and the whole system (Section~\ref{sec:eval-end-to-end}).
+% TODO(Marek): end-to-end evaluation still to be settled.
+We also describe the statistical methods used to compare results (Section~\ref{sec:eval-statistics}).
+Then we explain the modular evaluation approach proposed by us, which shares its principles across all parts (Section~\ref{sec:eval-reproducibility}).
+Here we focus on the engineering side of this method and on how it supports a fair evaluation and the reproducibility of our experiments.
+The tested models are described in detail in Chapter~\ref{chap:models}.
 
 \input{chapters/05-evaluation/01-ocr-benchmark}
 \input{chapters/05-evaluation/02-detection-metrics}

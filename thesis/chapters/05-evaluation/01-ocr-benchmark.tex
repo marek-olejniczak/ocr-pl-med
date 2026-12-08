@@ -16,4 +16,50 @@
         (Section~\ref{sec:eval-reproducibility-recognition}) and the end-to-end evaluation
 \end{itemize}
 
-% TODO(Marek): write this section.
+Recognition metrics rely on comparing the text returned by an OCR model with the ground-truth transcription of the evaluated line.
+In our approach, text recognition models receive already cropped text lines, so line detection errors do not influence this part.
+% TODO(Marek): test set version (?)
+The crops come from boxes annotated by hand in testset v2 (Section~\ref{sec:data-test-sets}).
+The boxes include ascenders and descenders, so we assume that cases where a part of a line is cut off are rare, if they happen at all, and we do not focus on them here.
+% TODO(Marek): end-to-end evaluation still to be settled.
+The influence of detection errors belongs to the end-to-end evaluation (Section~\ref{sec:eval-end-to-end}).
+Looking only at the wrong characters does not provide sufficient information for analysis, so we consider the following groups of metrics.
+
+\paragraph{Error rates.}
+Our basic metric is the character error rate (CER).
+It is based on the Levenshtein distance~\cite{levenshtein1966}, which is the smallest number of character insertions, deletions, and substitutions needed to change one text into another.
+We compute it with the standard dynamic programming algorithm~\cite{wagner1974}.
+The CER of a whole dataset is defined as
+\begin{equation}
+  \mathrm{CER} = \frac{\sum_{i} d(g_i, p_i)}{\sum_{i} |g_i|},
+  \label{eq:cer}
+\end{equation}
+where $g_i$ is the ground-truth transcription of line $i$, $p_i$ is the prediction for this line, $d$ is the Levenshtein distance, and $|g_i|$ is the number of characters in $g_i$.
+We sum the errors and the characters over the whole dataset instead of averaging the CER of single lines, so longer lines have a bigger impact on the result.
+Otherwise, one error in a line of two characters would give this line a CER of 0.5, and very short lines would have too much influence on the average.
+The word error rate (WER) is computed in the same way, but the unit is a word, that is, a sequence of characters separated by whitespace.
+WER is usually much higher than CER, because one wrong character makes the whole word incorrect.
+Both values can be greater than 1, for example when the model returns a lot of text that is not present in the image.
+
+\paragraph{Whole-line metrics.}
+Error rates do not tell how many lines a user would have to correct.
+Because of that, we also report metrics which treat the whole line as a unit.
+Exact match accuracy (EMA) is the share of lines recognized without any error.
+Near-perfect match (NPM), a metric that we define for this thesis, is the share of lines with at most one character error.
+It shows how many lines are correct or need only one small correction.
+We also report the mean Levenshtein distance, which is the average number of character errors per line.
+
+\paragraph{Normalization.}
+Before the comparison, we normalize only whitespace: we remove it from the beginning and the end of the text and replace every other sequence of whitespace characters with a single space.
+We do not change letter case, punctuation, or Polish diacritics, so a mistake in any of them counts as an error.
+This is intentional, because in medical documents they can carry information, for example in abbreviations and dosages.
+
+\paragraph{Common evaluator.}
+% TODO(Marek): end-to-end evaluation still to be settled.
+All recognition models are evaluated by the same module, which is also used in the end-to-end evaluation.
+This matters because different OCR evaluation tools can return different results, so even common error rates are often not directly comparable~\cite{neudecker2021}.
+The raw predictions of every model are saved, so the metrics can be computed again without running the model (Section~\ref{sec:eval-reproducibility-recognition}).
+To check the correctness of the module, we compared it with a second, independent implementation, which gave the same CER and WER on 2160 lines of a development set.
+% TODO(Marek): test set version (?)
+Lines marked as unreadable, uncertain, or to be ignored are not evaluated, which leaves 3728 lines in testset v2.
+Because handwritten notes and patient cards are different types of documents, we also report the results for them separately.
