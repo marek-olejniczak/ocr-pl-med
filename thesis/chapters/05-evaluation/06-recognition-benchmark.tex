@@ -5,15 +5,109 @@
 
 \subsection{Text recognition benchmark}
 \label{sec:eval-reproducibility-recognition}
-[TODO]
-\begin{itemize}
-  \item a common benchmark for comparing recognition models on the same data
-  \item each model runs as a separate Docker service with an HTTP interface,
-        which isolates conflicting dependencies
-  \item an automated runner starts the services one by one, based on a single
-        experiment configuration file
-  \item input: cropped images of text lines with ground-truth transcriptions
-  \item raw predictions, configuration, and timing saved for every run
-\end{itemize}
+The text recognition benchmark is built similarly to the line detection benchmark (Section~\ref{sec:eval-reproducibility-detection}).
+We used it to compare twelve OCR models from various sources under identical and controlled conditions, and later to evaluate our fine-tuned versions of some of these models.
+Figure~\ref{fig:recognition-benchmark} shows its components and the flow of data between them.
 
-% TODO(Marek): write this subsection.
+\begin{figure}[htbp]
+  \centering
+  \definecolor{ours}{HTML}{E67800}
+  \begin{tikzpicture}[
+      font=\small,
+      node distance=6mm and 4mm,
+      box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=10mm, inner sep=3pt},
+      ours/.style={box, fill=ours!18},
+      model/.style={box, minimum width=19mm, minimum height=8mm, font=\scriptsize},
+      sub/.style={font=\scriptsize\color{black!65}},
+      arr/.style={-{Stealth[length=2mm]}, draw=black!70},
+    ]
+    \node[box, minimum width=34mm] (config) {Configuration file\\[-1pt]{\scriptsize\color{black!65}models and datasets}};
+    \node[ours, minimum width=34mm, below=of config] (orch) {Orchestrator\\[-1pt]{\scriptsize\color{black!65}load, predict, evaluate}};
+    \node[ours, minimum width=30mm, left=14mm of config] (data) {Dataset\\[-1pt]{\scriptsize\color{black!65}line crops and transcriptions}};
+
+    % one box per container, two rows of six, centred under the orchestrator
+    \node[model, below=14mm of orch.south, xshift=-11.25mm] (parseq) {PARSeq};
+    \node[model, left=3.5mm of parseq] (trocr) {TrOCR};
+    \node[model, left=3.5mm of trocr] (surya) {Surya};
+    \node[model, right=3.5mm of parseq] (tess) {Tesseract};
+    \node[model, right=3.5mm of tess] (easy) {EasyOCR};
+    \node[model, right=3.5mm of easy] (paddle) {PaddleOCR};
+    \node[model, below=3mm of surya] (rys) {RysOCR};
+    \node[model, below=3mm of trocr] (got) {GOT-OCR};
+    \node[model, below=3mm of parseq] (qwen) {Qwen2.5-VL};
+    \node[model, below=3mm of tess] (glm) {GLM-4V};
+    \node[model, below=3mm of easy] (kraken) {Kraken};
+    \node[model, below=3mm of paddle] (calamari) {Calamari};
+    \node[draw=black!50, dashed, rounded corners=2pt, inner sep=3mm, fit=(surya)(calamari),
+          label={[font=\scriptsize, anchor=south east]north east:Docker containers}] (docker) {};
+
+    \node[box, below=10mm of docker.south -| orch, minimum width=34mm] (pred) {Predictions\\[-1pt]{\scriptsize\color{black!65}raw text for every line}};
+    \node[ours, below=of pred, minimum width=34mm] (eval) {Common evaluator};
+    \node[box, right=10mm of eval, minimum width=22mm] (metrics) {Metrics};
+    \node[box, right=10mm of pred, minimum width=30mm] (wandb) {Weights \& Biases\\[-1pt]{\scriptsize\color{black!65}metrics and timing}};
+
+    \draw[arr] (config) -- (orch);
+    \draw[arr] (data.south) |- (orch.west);
+    \draw[arr] (orch) -- node[right, font=\scriptsize\color{black!65}] {line images (HTTP)} (docker.north -| orch);
+    \draw[arr] (docker.south -| pred) -- node[right, font=\scriptsize\color{black!65}] {recognized text} (pred);
+    \draw[arr] (pred) -- (eval);
+    \draw[arr] (eval) -- (metrics);
+    \draw[arr, dashed] (metrics.north) -- node[right, font=\scriptsize\color{black!65}] {optional} (metrics.north |- wandb.south);
+    \draw[arr] (data.west) -- ++(-4mm,0) |- node[pos=0.75, above, font=\scriptsize\color{black!65}] {ground truth} (eval.west);
+  \end{tikzpicture}
+  \caption{Components of the text recognition benchmark and the flow of data between them. The parts we implemented are marked with orange color.}
+  \label{fig:recognition-benchmark}
+\end{figure}
+
+\paragraph{Containers}
+At first, we ran the models through local wrappers in a single environment.
+This approach was not sufficient, because the dependencies of the models conflict with each other.
+For this reason, each model runs in a separate Docker container~\cite{merkel2014}.
+All containers are described in one Docker Compose file, so adding a new model only requires a new service and an entry in the configuration.
+
+Inside each container runs a small FastAPI service, which exposes its model through an HTTP interface that is the same for all of them.
+It consists of four endpoints: one checks the state of the service, one loads the model, and two return the text for a single image or for a batch of images.
+When the model is loaded, it receives its options, such as the device, the path to the weights, or the maximum length of the output.
+The images are sent in the body of the request as base64-encoded data, by default in batches of eight, and the service returns plain text for each of them.
+The model is loaded only once and stays in memory for all following requests.
+As a result, the rest of the benchmark does not need to know which library a model comes from.
+The same services can also be used for inference in our application and in the end-to-end evaluation (Section~\ref{sec:eval-end-to-end}).
+
+\paragraph{Orchestrator}
+Every experiment is described in a single configuration file, which lists the models with their options and the datasets.
+For each model, the orchestrator starts its container, loads the model, runs the predictions on all datasets, calculates the metrics, and stops the container.
+The models run one after another, so only one of them occupies the GPU at a time.
+Fine-tuned weights are added as a separate entry of the same service, with a different path to the weights.
+Thanks to this, the base model and different sets of its weights are compared with exactly the same code.
+As in line detection, a failure of one model or dataset does not stop the others.
+
+\paragraph{Hardware}
+% TODO(Michał, Marek): ewentualnie przenieść jako wspólny akapit na początek 5.5.
+We ran the training and most of the evaluation on a server with an NVIDIA RTX 3090 GPU with 24~GB of memory.
+Lighter models could also be run on a mid-range laptop.
+However, the memory requirements and the inference time of the larger models were a significant limitation, which forced us to use a server with high computing power.
+
+\paragraph{Output cleaning}
+Some models return more than the recognized text.
+For example, Surya adds HTML tags and RysOCR can repeat the prompt it was given.
+We remove such elements inside the service, so the evaluator always receives plain text and does not need to know which model produced it.
+The input is always a single line, so fragments returned separately are joined with a space.
+In the case of Surya, everything after a line break is discarded, because it is a second line invented by the model.
+
+\paragraph{Run outputs}
+Every run creates its own directory with a copy of the configuration, the raw predictions, the metrics, and the time needed to obtain the predictions.
+The saved predictions are also the starting point for the error analysis (Section~\ref{sec:experiments-error-analysis}) and for the post-processing (Section~\ref{sec:experiments-post-processing-results}).
+The metrics and times can additionally be logged to Weights \& Biases.
+
+\paragraph{Input preprocessing}
+For the benchmark, a dataset is a directory of line images and a file with their transcriptions.
+Because of that, preprocessed images can be compared as separate datasets, without any changes in the code.
+We tested several variants of preprocessing: conversion to grayscale with background and contrast correction, suppression of grid lines, and binarization.
+None of them improved the results, and binarization made them clearly worse.
+The leading models perform better with their own input preparation, so they receive the original line crops (Section~\ref{sec:experiments-zero-shot-ocr}).
+
+\paragraph{Development and test data}
+% TODO(Marek): dodać cytowania obu zbiorów.
+We selected the models for fine-tuning based on our first annotated text lines and two public datasets, htr\_lexicography and RxHandBD (Section~\ref{sec:experiments-zero-shot-ocr}).
+Testset v2 was completed much later, after the initial zero-shot benchmark had been closed.
+However, it is not fully independent from these early decisions, because it contains a large part of our first lines.
