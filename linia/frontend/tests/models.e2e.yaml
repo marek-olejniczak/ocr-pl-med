@@ -1,0 +1,13 @@
+# Model catalog for the end-to-end test: both models are the fake service.
+models:
+  - id: fake-detector
+    name: Testowy detektor
+    kind: detector
+    url: http://127.0.0.1:8199
+    photometric: true
+    options: {}
+  - id: fake-ocr
+    name: Testowy OCR
+    kind: ocr
+    url: http://127.0.0.1:8199
+    options: {}
