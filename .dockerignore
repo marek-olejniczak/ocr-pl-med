@@ -14,3 +14,5 @@ models
 training_data
 trocr_finetuned*
 *.log
+linia/data
+linia/frontend/dist

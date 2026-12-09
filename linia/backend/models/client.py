@@ -67,8 +67,14 @@ class ModelClient:
         try:
             self._call(profile, "GET", "/health", timeout=1)
             if profile["kind"] == "detector" and state != "loading":
-                ready = self._call(profile, "GET", "/ready", timeout=1)
-                state = "ready" if ready.get("ready") is True else "unloaded"
+                # /ready answers 503 while the model is not loaded: that is
+                # "unloaded", not "offline", so no raise_for_status here
+                response = self.http.get(profile["url"].rstrip("/") + "/ready", timeout=1)
+                ready = response.json()
+                if isinstance(ready, dict) and ready.get("ready") is True:
+                    state = "ready"
+                else:
+                    state = "unloaded"
         except (httpx.HTTPError, ValueError):
             state = "offline"
             message = "Usługa niedostępna. Uruchom odpowiedni kontener."

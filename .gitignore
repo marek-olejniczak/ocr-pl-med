@@ -46,3 +46,5 @@ app/frontend/test-results/
 
 # Linia (rewrite)
 linia/data/
+linia/.env
+/models/surya_adapter/

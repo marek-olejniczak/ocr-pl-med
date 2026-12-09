@@ -1,0 +1,20 @@
+# Model catalog inside Docker: names are the services of ../compose.yaml.
+models:
+  - id: yolo-lines
+    name: YOLO · linie
+    kind: detector
+    url: http://detector-yolo:8000
+    photometric: true
+    options:
+      conf: 0.25
+  - id: surya-lines
+    name: Surya · linie
+    kind: detector
+    url: http://detector-surya:8000
+    options: {}
+  - id: surya
+    name: Surya + adapter zespołu
+    kind: ocr
+    url: http://ocr-surya:8000
+    options:
+      lora_adapter_path: /models/surya-adapter

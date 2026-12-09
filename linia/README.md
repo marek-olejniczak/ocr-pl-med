@@ -6,6 +6,8 @@ lines, read them with OCR, correct the text and export it.
 Design: `docs/superpowers/specs/2026-11-26-linia-rewrite-design.md`.
 This directory replaces `app/`.
 
+**Running it on a server (Docker): [DEPLOY.md](DEPLOY.md)** (in Polish, step by step).
+
 ## Backend
 
 ```

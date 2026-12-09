@@ -80,6 +80,16 @@ def test_status_offline_when_service_down():
     assert status["kind"] == "ocr"
 
 
+def test_detector_not_loaded_is_unloaded_not_offline():
+    """The detector service answers /ready with 503 until its model is loaded."""
+    def handler(request):
+        if request.url.path == "/ready":
+            return httpx.Response(503, json={"ready": False, "error": None})
+        return httpx.Response(200, json={"status": "ok"})
+
+    assert make_client(handler).status("det")["status"] == "unloaded"
+
+
 def test_detector_ready_from_ready_endpoint():
     def handler(request):
         return httpx.Response(200, json={"ready": request.url.path == "/ready"})

@@ -1,0 +1,101 @@
+# Linia on a server: the app and every model it needs, one command:
+#
+#   docker compose up -d --build          (from ocr-app/linia/)
+#
+# Settings come from the .env file next to this one (copy .env.example).
+# Only the app is reachable from outside; the models talk to it inside the
+# Docker network and publish no ports. Instructions: DEPLOY.md.
+
+name: linia
+
+x-model-health: &model-health
+  test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+  interval: 20s
+  timeout: 5s
+  retries: 3
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: linia/docker/app.Dockerfile
+    restart: unless-stopped
+    ports:
+      # LINIA_BIND=127.0.0.1: only through an SSH tunnel; 0.0.0.0: from the network
+      - "${LINIA_BIND:-127.0.0.1}:${LINIA_PORT:-8787}:8787"
+    environment:
+      # the address people type in the browser must be on these lists
+      OCR_ALLOWED_HOSTS: "127.0.0.1,localhost,${LINIA_ADDRESS:-localhost}"
+      OCR_ALLOWED_ORIGINS: "http://127.0.0.1:${LINIA_PORT:-8787},http://localhost:${LINIA_PORT:-8787},http://${LINIA_ADDRESS:-localhost}:${LINIA_PORT:-8787}"
+      # these containers run on the same server: no "remote model" question
+      OCR_LOCAL_MODEL_HOSTS: detector-yolo,detector-surya,ocr-surya,corrector
+      OCR_CORRECTOR_URL: http://corrector:5056
+    volumes:
+      - linia-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/api/health')"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  detector-yolo:
+    build:
+      context: ..
+      dockerfile: linia/docker/models.Dockerfile
+      target: yolo
+    restart: unless-stopped
+    environment:
+      DETECTOR_WEIGHTS: /models/best.pt
+      DETECTOR_WEIGHTS_SHA256: ${YOLO_WEIGHTS_SHA256-e1829da015054bb6f8ff7adddacf171b1c9331ad08435a6887a9ccfd56391893}
+    volumes:
+      - type: bind
+        source: ${YOLO_WEIGHTS:-../models/yolo_lines_best_iou_median.pt}
+        target: /models/best.pt
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck: *model-health
+
+  ocr-surya:
+    build:
+      context: ..
+      dockerfile: linia/docker/models.Dockerfile
+      target: ocr-surya
+    restart: unless-stopped
+    volumes:
+      - surya-ocr-cache:/models/cache
+      - type: bind
+        source: ${SURYA_ADAPTER:-../models/surya_adapter}
+        target: /models/surya-adapter
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck: *model-health
+
+  corrector:
+    build:
+      context: ..
+      dockerfile: linia/docker/corrector.Dockerfile
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5056/health')"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  # Optional second detector: docker compose --profile surya-detection up -d
+  detector-surya:
+    profiles: [surya-detection]
+    build:
+      context: ..
+      dockerfile: linia/docker/models.Dockerfile
+      target: surya-detector
+    restart: unless-stopped
+    volumes:
+      - surya-detection-cache:/models/cache
+    healthcheck: *model-health
+
+volumes:
+  linia-data:
+  surya-ocr-cache:
+  surya-detection-cache:
