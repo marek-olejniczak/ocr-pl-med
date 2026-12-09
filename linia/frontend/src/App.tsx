@@ -9,6 +9,7 @@ import { useDialog } from './components/Dialog'
 import { useToast } from './components/Toast'
 import Sidebar from './components/Sidebar'
 import TextColumn from './components/TextColumn'
+import ScanView, { isTyping } from './components/ScanView'
 import { usePageSaving } from './usePageSaving'
 import TopBar, { type View } from './components/TopBar'
 import type { DocumentSummary, Page } from './types'
@@ -52,6 +53,28 @@ export default function App() {
     }
     localStorage.setItem('linia.dark', dark ? '1' : '0')
   }, [dark])
+
+  // ⌘Z undo, ⇧⌘Z redo (Ctrl on Windows/Linux), for the selected page.
+  useEffect(() => {
+    if (page === undefined) {
+      return
+    }
+    const pageIdNow = page.id
+    function onKey(event: KeyboardEvent) {
+      const commandKey = event.metaKey || event.ctrlKey
+      if (!commandKey || event.key.toLowerCase() !== 'z' || isTyping(event)) {
+        return
+      }
+      event.preventDefault()
+      if (event.shiftKey) {
+        saving.redo(pageIdNow)
+      } else {
+        saving.undo(pageIdNow)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [page, saving])
 
   function openDocument(id: string) {
     setDocumentId(id)
@@ -113,6 +136,12 @@ export default function App() {
             {documents.isError && <span>Brak połączenia z serwerem aplikacji.</span>}
             {!documents.isError && <span>Wybierz dokument z listy albo dodaj nowy skan lub PDF (+).</span>}
           </div>
+        )}
+        {document !== undefined && page !== undefined && view !== 'text' && (
+          <ScanView document={document} page={page} hoveredLineId={hoveredLineId}
+                    canUndo={saving.canUndo(page.id)} canRedo={saving.canRedo(page.id)}
+                    onHoverLine={setHoveredLineId} onChangeLines={saving.save}
+                    onUndo={() => saving.undo(page!.id)} onRedo={() => saving.redo(page!.id)} />
         )}
         {document !== undefined && page !== undefined && view !== 'scan' && (
           <TextColumn document={document} selectedPage={page} job={null}
