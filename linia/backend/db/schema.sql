@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS lines (
     h              REAL NOT NULL,
     text           TEXT NOT NULL,
     original_text  TEXT NOT NULL,        -- what the model (or PDF) produced
+    ocr_text       TEXT NULL,            -- OCR's text before the post-OCR corrector; NULL: no correction ran
     score          REAL NULL,            -- detector confidence, if any
     source         TEXT NOT NULL CHECK (source IN ('manual', 'auto', 'pdf', 'pdf-checkbox')),
     ocr_model      TEXT NULL,

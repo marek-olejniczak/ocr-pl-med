@@ -2,7 +2,7 @@
 // or throws an ApiError with the backend's Polish message.
 
 import type {
-  CropItem, DocumentSummary, Job, JobRequest, LineEdit, LiniaDocument, Model, Page, Stage,
+  CorrectorStatus, CropItem, DocumentSummary, Job, JobRequest, LineEdit, LiniaDocument, Model, Page, Stage,
 } from './types'
 
 export class ApiError extends Error {
@@ -104,6 +104,10 @@ export function restorePage(documentId: string, pageId: string, revision: number
 
 export function listModels(): Promise<Model[]> {
   return request('GET', '/api/models')
+}
+
+export function getCorrectorStatus(): Promise<CorrectorStatus> {
+  return request('GET', '/api/corrector')
 }
 
 export function loadModel(modelId: string): Promise<Model> {

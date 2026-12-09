@@ -68,18 +68,21 @@ class JobRunner:
             with self.db.transaction() as conn:
                 document_id = repository.get_job(conn, job_id)["document_id"]
             skipped = []
+            notes = []  # messages that do not stop the job
             for index, page_id in enumerate(plan["page_ids"]):
                 with self.db.transaction() as conn:
                     page = repository.get_page(conn, document_id, page_id)
                 update(page_number=page["number"], stage="preparing")
-                if not self._process(document_id, page, plan, update):
+                if not self._process(document_id, page, plan, update, notes):
                     skipped.append(str(page["number"]))
                 update(completed=index + 1)
             # A finished job uses `error` for a note about the pages it left alone.
-            note = None
             if skipped:
                 page_list = ", ".join(skipped)
-                note = f"Pominięto strony zmienione w trakcie przetwarzania: {page_list}."
+                notes.append(f"Pominięto strony zmienione w trakcie przetwarzania: {page_list}.")
+            note = None
+            if notes:
+                note = " ".join(notes)
             update(status="done", stage="done", error=note)
         except NotFound:
             update(status="error", error="Dokument został usunięty.")
@@ -92,7 +95,7 @@ class JobRunner:
             logger.error("Job %s failed at stage %s: %s", job_id, stage, type(error).__name__)
             update(status="error", error=GENERIC_ERROR)
 
-    def _process(self, document_id: str, page: dict, plan: dict, update) -> bool:
+    def _process(self, document_id: str, page: dict, plan: dict, update, notes: list) -> bool:
         """Process one page. False if a person edited it since the job was planned:
         their edit wins and the page is skipped, the rest of the job goes on."""
         expected = plan["revisions"][page["id"]]
@@ -109,7 +112,7 @@ class JobRunner:
         def report_stage(name: str) -> None:
             update(stage=name)
 
-        lines = process_page(page, image_path, pdf_items, plan, self.models, on_stage=report_stage)
+        lines = process_page(page, image_path, pdf_items, plan, self.models, report_stage, notes)
         try:
             with self.db.transaction() as conn:
                 # still checks the revision: an edit during inference wins over the job

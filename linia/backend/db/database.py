@@ -24,7 +24,17 @@ class Database:
         self._connection.row_factory = sqlite3.Row
         self._connection.execute("PRAGMA foreign_keys = ON")
         self._connection.executescript(SCHEMA.read_text(encoding="utf-8"))
+        self._add_new_columns()
         self._depth = 0
+
+    def _add_new_columns(self) -> None:
+        """Columns added after the first version. CREATE TABLE IF NOT EXISTS does not
+        change a table that already exists, so an older database gets them here."""
+        columns = []
+        for row in self._connection.execute("PRAGMA table_info(lines)"):
+            columns.append(row["name"])
+        if "ocr_text" not in columns:
+            self._connection.execute("ALTER TABLE lines ADD COLUMN ocr_text TEXT NULL")
 
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:

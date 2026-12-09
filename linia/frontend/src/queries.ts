@@ -2,7 +2,7 @@
 // component can ask for the same document without sending a new request.
 
 import { useQuery } from '@tanstack/react-query'
-import { getDocument, listDocuments, listModels } from './api'
+import { getCorrectorStatus, getDocument, listDocuments, listModels } from './api'
 
 export function useDocuments() {
   return useQuery({ queryKey: ['documents'], queryFn: listDocuments })
@@ -24,4 +24,9 @@ export function useModels(fast: boolean) {
     interval = 2000
   }
   return useQuery({ queryKey: ['models'], queryFn: listModels, refetchInterval: interval })
+}
+
+// Is the post-OCR corrector service running? Checked now and then, like the models.
+export function useCorrector() {
+  return useQuery({ queryKey: ['corrector'], queryFn: getCorrectorStatus, refetchInterval: 15000 })
 }

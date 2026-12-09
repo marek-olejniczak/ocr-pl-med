@@ -83,9 +83,10 @@ def replace_page_lines(conn: sqlite3.Connection, document_id: str, page_id: str,
     for position, line in enumerate(lines):
         x, y, w, h = line["bbox"]
         conn.execute(
-            "INSERT INTO lines (id, page_id, position, x, y, w, h, text, original_text, score,"
-            " source, ocr_model, corrected, stale) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO lines (id, page_id, position, x, y, w, h, text, original_text, ocr_text, score,"
+            " source, ocr_model, corrected, stale) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (line["id"], page_id, position, x, y, w, h, line["text"], line["original_text"],
+             line.get("ocr_text"),  # snapshots saved before this column have no ocr_text
              line["score"], line["source"], line["ocr_model"], int(line["corrected"]), int(line["stale"])))
 
     revision = expected_revision + 1
@@ -129,6 +130,7 @@ def _line(row: sqlite3.Row) -> dict:
         "bbox": [row["x"], row["y"], row["w"], row["h"]],
         "text": row["text"],
         "original_text": row["original_text"],
+        "ocr_text": row["ocr_text"],
         "score": row["score"],
         "source": row["source"],
         "ocr_model": row["ocr_model"],

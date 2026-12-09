@@ -13,7 +13,8 @@ from linia.backend.settings import Settings
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(data_dir=tmp_path / "data", compose_path=tmp_path / "missing-compose.yml")
+    return Settings(data_dir=tmp_path / "data", compose_path=tmp_path / "missing-compose.yml",
+                    frontend_dir=tmp_path / "no-frontend")  # not the real build in linia/frontend/dist
 
 
 @pytest.fixture

@@ -4,7 +4,7 @@ import type { LiniaDocument, Line, Page } from './types'
 
 function line(id: string, text: string, bbox = [0, 0, 10, 10]): Line {
   return {
-    id, bbox, text, original_text: text, score: null, source: 'auto',
+    id, bbox, text, original_text: text, ocr_text: null, score: null, source: 'auto',
     ocr_model: null, corrected: false, stale: false,
   }
 }

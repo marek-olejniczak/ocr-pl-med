@@ -30,6 +30,11 @@ def list_models(request: Request) -> list:
     return request.app.state.models.statuses()
 
 
+@router.get("/corrector")
+def corrector_status(request: Request) -> dict:
+    return request.app.state.models.corrector_status()
+
+
 @router.post("/models/{model_id}/load")
 def load_model(request: Request, model_id: str) -> dict:
     try:

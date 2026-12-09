@@ -49,6 +49,7 @@ class Settings:
     allowed_hosts: List[str] = field(default_factory=_default_hosts)
     local_model_hosts: Set[str] = field(default_factory=_default_model_hosts)
     frontend_dir: Path = LINIA_DIR / "frontend" / "dist"
+    corrector_url: str = "http://127.0.0.1:5056"  # ocr-postprocess serve; empty: no correction
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -63,4 +64,5 @@ class Settings:
             allowed_hosts=_split(env.get("OCR_ALLOWED_HOSTS", DEFAULT_HOSTS)),
             local_model_hosts=LOCAL_MODEL_HOSTS | set(_split(env.get("OCR_LOCAL_MODEL_HOSTS", ""))),
             frontend_dir=Path(env.get("OCR_FRONTEND_DIR", defaults.frontend_dir)),
+            corrector_url=env.get("OCR_CORRECTOR_URL", defaults.corrector_url),
         )

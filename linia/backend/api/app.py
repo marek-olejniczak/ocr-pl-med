@@ -33,8 +33,9 @@ def create_app(settings: Optional[Settings] = None, catalog: Optional[List[dict]
     db = Database(settings.data_dir / "linia.sqlite3")
     with db.transaction() as conn:
         repository.interrupt_unfinished_jobs(conn)  # their worker died with the last process
-    models = ModelClient(catalog if catalog is not None else load_catalog(settings),
-                         transport, settings.local_model_hosts)
+    if catalog is None:
+        catalog = load_catalog(settings)
+    models = ModelClient(catalog, transport, settings.local_model_hosts, settings.corrector_url)
     runner = JobRunner(db, settings.data_dir, models)
 
     @asynccontextmanager

@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, deleteDocument, loadModel, startJob, uploadDocument } from './api'
 import { plural } from './polish'
 import { startWithConfirmations } from './processing'
-import { useDocument, useDocuments, useModels } from './queries'
+import { useCorrector, useDocument, useDocuments, useModels } from './queries'
 import { isActive, useLatestJob } from './useLatestJob'
 import { usePageSaving } from './usePageSaving'
 import { useDialog } from './components/Dialog'
@@ -33,10 +33,13 @@ export default function App() {
   const [detectorId, setDetectorId] = useState<string | null>(localStorage.getItem('linia.detector'))
   const [ocrId, setOcrId] = useState<string | null>(localStorage.getItem('linia.ocr'))
   const [loadingModelIds, setLoadingModelIds] = useState<string[]>([])
+  // Correction after OCR: on unless the user switched it off (remembered in the browser).
+  const [postprocess, setPostprocess] = useState<boolean>(localStorage.getItem('linia.postprocess') !== '0')
 
   const documents = useDocuments()
   const document = useDocument(documentId).data
   const models = useModels(loadingModelIds.length > 0)
+  const corrector = useCorrector().data
   const saving = usePageSaving(documentId, showToast)
   const latestJob = useLatestJob(documentId, onJobFinished)
   const job = latestJob.job
@@ -77,6 +80,10 @@ export default function App() {
       localStorage.setItem('linia.ocr', ocrId)
     }
   }, [detectorId, ocrId])
+
+  useEffect(() => {
+    localStorage.setItem('linia.postprocess', postprocess ? '1' : '0')
+  }, [postprocess])
 
   useEffect(() => {
     const root = window.document.documentElement
@@ -174,6 +181,8 @@ export default function App() {
       return
     }
     const request: JobRequest = { action: action, detector_id: detectorId, ocr_id: ocrId, page_ids: pageIds }
+    // only when the corrector answers; otherwise every job would end with a "not available" note
+    request.postprocess = postprocess && corrector !== undefined && corrector.available
 
     // Reading text again could overwrite the user's corrections: ask what to do with them.
     if (action === 'recognize') {
@@ -245,7 +254,9 @@ export default function App() {
         <ModelPicker kind="detector" models={modelList} selectedId={detectorId}
                      loadingIds={loadingModelIds} onSelect={setDetectorId} onLoad={load} />
         <ModelPicker kind="ocr" models={modelList} selectedId={ocrId}
-                     loadingIds={loadingModelIds} onSelect={setOcrId} onLoad={load} />
+                     loadingIds={loadingModelIds} onSelect={setOcrId} onLoad={load}
+                     corrector={corrector} postprocess={postprocess}
+                     onTogglePostprocess={() => setPostprocess(!postprocess)} />
         {page !== undefined && (
           <>
             <div className="vsep" />

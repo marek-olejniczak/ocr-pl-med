@@ -4,7 +4,8 @@ export type Line = {
   id: string
   bbox: number[] // [x, y, width, height] in pixels of the prepared page image
   text: string
-  original_text: string // what the model (or the PDF) produced
+  original_text: string // what the model (or the PDF) produced, after the post-OCR corrector
+  ocr_text: string | null // OCR's text before the corrector; null when no correction ran
   score: number | null
   source: 'manual' | 'auto' | 'pdf' | 'pdf-checkbox'
   ocr_model: string | null
@@ -71,6 +72,12 @@ export type JobRequest = {
   overwrite_corrected?: boolean
   replace_existing?: boolean
   allow_remote?: boolean
+  postprocess?: boolean // correct the OCR text with the post-OCR corrector
+}
+
+export type CorrectorStatus = {
+  available: boolean
+  message: string
 }
 
 // One line as the backend expects it when saving a page (id null = a new line).

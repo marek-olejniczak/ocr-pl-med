@@ -35,6 +35,8 @@ export default function LineText(props: Props) {
   } else if (line.corrected) {
     className += ' corrected'
     title = 'Poprawione ręcznie'
+  } else if (correctorChanged(line)) {
+    title = `Poprawione przez korektę po OCR (OCR odczytał: „${line.ocr_text}”)`
   }
 
   return (
@@ -76,10 +78,22 @@ function LineEditor(props: Props) {
     <div className="line-editor">
       <img src={lineCropUrl(props.documentId, props.page.id, props.line.id, props.page.revision)}
            alt="Fragment skanu tej linii" />
+      {correctorChanged(props.line) && (
+        <div className="hint">
+          Przed korektą po OCR: „{props.line.ocr_text}”{' '}
+          <button className="link-button" onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => setText(props.line.ocr_text as string)}>przywróć</button>
+        </div>
+      )}
       <textarea autoFocus rows={rows} value={text} aria-label="Tekst linii"
                 onChange={(event) => setText(event.target.value)}
                 onKeyDown={onKeyDown} onBlur={finish} />
       <div className="hint"><kbd>⏎</kbd> zapisz · <kbd>⇧⏎</kbd> nowa linia · <kbd>Esc</kbd> anuluj</div>
     </div>
   )
+}
+
+// The corrector changed this line's text (OCR's own text is kept in ocr_text).
+function correctorChanged(line: Line): boolean {
+  return line.ocr_text !== null && line.ocr_text !== line.original_text
 }

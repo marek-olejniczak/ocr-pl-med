@@ -3,7 +3,7 @@
 // those not loaded yet.
 
 import { useMenu } from '../useMenu'
-import type { Model } from '../types'
+import type { CorrectorStatus, Model } from '../types'
 
 const STATUS_TEXT: Record<string, string> = {
   offline: 'niedostępny',
@@ -20,6 +20,10 @@ type Props = {
   loadingIds: string[]
   onSelect: (modelId: string) => void
   onLoad: (modelId: string) => void
+  // only for OCR: the post-OCR corrector switch
+  corrector?: CorrectorStatus
+  postprocess?: boolean
+  onTogglePostprocess?: () => void
 }
 
 export default function ModelPicker(props: Props) {
@@ -53,6 +57,7 @@ export default function ModelPicker(props: Props) {
               title={selected ? selected.message : 'Wybierz model'}>
         <span className={'status-dot ' + status} />
         <small>{label}</small>{name}
+        {props.postprocess && props.corrector?.available && <small>+ korekta</small>}
       </button>
       {menu.open && (
         <div className="menu glass">
@@ -81,6 +86,23 @@ export default function ModelPicker(props: Props) {
               </div>
             )
           })}
+          {props.corrector !== undefined && (
+            <>
+              <div className="menu-separator" />
+              <label className="menu-item" title={props.corrector.message}>
+                <input type="checkbox" checked={props.postprocess === true}
+                       disabled={!props.corrector.available} onChange={props.onTogglePostprocess} />
+                <span className="grow">
+                  Korekta po OCR
+                  <small>
+                    {props.corrector.available
+                      ? 'słownik i typowe pomyłki Suryi; nie rusza ręcznych poprawek ani tekstu z PDF'
+                      : props.corrector.message}
+                  </small>
+                </span>
+              </label>
+            </>
+          )}
         </div>
       )}
     </div>

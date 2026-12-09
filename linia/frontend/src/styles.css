@@ -1024,3 +1024,22 @@ kbd {
     animation: none !important;
   }
 }
+
+.link-button {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: inherit;
+  padding: 0;
+}
+
+.line-editor .hint + textarea {
+  margin-top: 4px;
+}
+
+/* menus lie over the text: no see-through background there */
+.menu.glass {
+  background: var(--sheet);
+  min-width: 320px;
+}

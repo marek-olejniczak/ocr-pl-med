@@ -12,6 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable, List
 
+import httpx
 from PIL import Image
 
 from ..errors import Invalid, NeedsConfirmation
@@ -84,9 +85,15 @@ def plan_job(document: dict, request: dict, models: ModelClient) -> dict:
     return plan
 
 
+CORRECTION_FAILED = "Korekta po OCR niedostępna – zapisano tekst prosto z OCR."
+
+
 def process_page(page: dict, image_path: Path, pdf_items: List[dict], plan: dict,
-                 models: ModelClient, on_stage: Callable[[str], None]) -> List[dict]:
-    """The page's new list of lines. Nothing is saved here."""
+                 models: ModelClient, on_stage: Callable[[str], None], notes: List[str]) -> List[dict]:
+    """The page's new list of lines. Nothing is saved here.
+
+    `notes` collects messages for the user that do not stop the job
+    (e.g. the corrector was not available)."""
     action = page_action(plan["action"], page)
     if action == "pdf":
         on_stage("reading_pdf")
@@ -104,7 +111,7 @@ def process_page(page: dict, image_path: Path, pdf_items: List[dict], plan: dict
         lines = sort_reading_order(lines)
     if action in {"recognize", "pipeline"}:
         on_stage("recognizing")
-        _recognize(image, lines, plan, models)
+        _recognize(image, lines, plan, models, notes)
 
     if plan["action"] == "auto" and pdf_items:
         # a scanned PDF page can still have form checkboxes
@@ -112,7 +119,8 @@ def process_page(page: dict, image_path: Path, pdf_items: List[dict], plan: dict
     return lines
 
 
-def _recognize(image: Image.Image, lines: List[dict], plan: dict, models: ModelClient) -> None:
+def _recognize(image: Image.Image, lines: List[dict], plan: dict, models: ModelClient,
+               notes: List[str]) -> None:
     """Read text into the selected lines, in place. Corrections made by a person
     are kept unless the user explicitly asked to overwrite them."""
     only = set(plan.get("line_ids") or [])
@@ -127,5 +135,28 @@ def _recognize(image: Image.Image, lines: List[dict], plan: dict, models: ModelC
     texts = []
     for batch in crop_batches(image, selected):
         texts.extend(models.recognize(plan["ocr_id"], batch))
-    for line, text in zip(selected, texts):
+
+    corrected_texts = None
+    if plan.get("postprocess") and texts:
+        corrected_texts = _correct(texts, models, notes)
+
+    for index, line in enumerate(selected):
+        text = texts[index]
+        line["ocr_text"] = None
+        if corrected_texts is not None:
+            line["ocr_text"] = text  # kept so the user can see what OCR read
+            text = corrected_texts[index]
+        # original_text is what a person's correction is compared with, so it is
+        # the text after the corrector: only a person's edit counts as "corrected"
         line.update(text=text, original_text=text, corrected=False, stale=False, ocr_model=plan["ocr_id"])
+
+
+def _correct(texts: List[str], models: ModelClient, notes: List[str]):
+    """The corrector's texts, or None when it failed: then the OCR text stays.
+    A failed correction must never stop the OCR result from being saved."""
+    try:
+        return models.correct_texts(texts)
+    except (httpx.HTTPError, ValueError, Invalid):
+        if CORRECTION_FAILED not in notes:
+            notes.append(CORRECTION_FAILED)
+        return None

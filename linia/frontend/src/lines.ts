@@ -57,6 +57,7 @@ export function addBox(lines: Line[], bbox: number[]): Line[] {
     bbox: bbox,
     text: '',
     original_text: '',
+    ocr_text: null,
     score: null,
     source: 'manual',
     ocr_model: null,

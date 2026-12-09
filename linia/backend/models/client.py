@@ -33,9 +33,10 @@ OCR_BATCH = 16
 
 class ModelClient:
     def __init__(self, catalog: List[dict], transport: Optional[httpx.BaseTransport] = None,
-                 local_hosts: Optional[Set[str]] = None):
+                 local_hosts: Optional[Set[str]] = None, corrector_url: str = ""):
         self.catalog: Dict[str, dict] = {profile["id"]: profile for profile in catalog}
         self.local_hosts = local_hosts or {"localhost", "127.0.0.1", "::1"}
+        self.corrector_url = corrector_url.rstrip("/")
         # trust_env=False: never send page images through a system proxy
         self.http = httpx.Client(timeout=300, transport=transport, trust_env=False)
         self._states: Dict[str, str] = {}
@@ -135,6 +136,41 @@ class ModelClient:
                         raise Invalid("OCR zwrócił inną liczbę tekstów niż wysłanych linii.")
                 texts.extend(returned)
         return texts
+
+    # --- correction after OCR ----------------------------------------------------
+    # Marek's ocr-postprocess service (`ocr-postprocess serve`). It only sees
+    # text: it swaps a word missing from the dictionary for a dictionary word
+    # when its model of Surya's typical mistakes clearly points to it.
+
+    def corrector_status(self) -> dict:
+        if not self.corrector_url:
+            return {"available": False, "message": "Korektor nie jest skonfigurowany."}
+        try:
+            response = self.http.get(self.corrector_url + "/health", timeout=1)
+            response.raise_for_status()
+        except httpx.HTTPError:
+            return {"available": False,
+                    "message": "Korektor niedostępny. Uruchom: ocr-postprocess serve --port 5056 --preload"}
+        return {"available": True, "message": "Korektor gotowy."}
+
+    def correct_texts(self, texts: List[str]) -> List[str]:
+        """Corrected texts, one per input text, in the same order.
+        Raises httpx.HTTPError or Invalid when the corrector fails."""
+        if not self.corrector_url:
+            raise Invalid("Korektor nie jest skonfigurowany.")
+        # the whole page in one request: the corrector is fast only in batches
+        response = self.http.post(self.corrector_url + "/correct", json={"lines": texts, "detailed": False})
+        response.raise_for_status()
+        result = response.json()
+        corrected = None
+        if isinstance(result, dict):
+            corrected = result.get("lines")
+        if not isinstance(corrected, list) or len(corrected) != len(texts):
+            raise Invalid("Korektor zwrócił inną liczbę linii niż dostał.")
+        for text in corrected:
+            if not isinstance(text, str):
+                raise Invalid("Korektor zwrócił nieprawidłowy tekst.")
+        return corrected
 
     def close(self) -> None:
         self.http.close()
