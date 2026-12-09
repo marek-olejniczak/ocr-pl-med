@@ -58,9 +58,12 @@ plus every service in `benchmark/docker-compose.yml` as an OCR model.
 | GET | `/api/documents/{id}/pages/{page}/image` | page PNG |
 | PUT | `/api/documents/{id}/pages/{page}/lines` | save edited lines `{revision, lines}` |
 | POST | `/api/documents/{id}/pages/{page}/restore` | undo/redo `{revision, target_revision}` |
-| POST | `/api/documents/{id}/jobs` | start `detect/recognize/pipeline/auto` |
+| POST | `/api/documents/{id}/jobs` | start `detect/recognize/pipeline/auto`; remote models need `allow_remote: true` |
 | GET | `/api/documents/{id}/jobs`, `/api/jobs/{job}` | job status and progress |
 | GET | `/api/documents/{id}/export?format=txt\|layout\|json` | download |
+| GET | `/api/documents/{id}/pages/{page}/stages/{stage}` | stage PNG: `original`, `prepared`, `boxes`, `detector_input?detector_id=…` |
+| GET | `/api/documents/{id}/pages/{page}/stages/crops` | lines of the page `[{line_id, text}]` for the crop list |
+| GET | `/api/documents/{id}/pages/{page}/lines/{line}/crop` | PNG of one line, as sent to OCR |
 
 Errors return `{"detail": "<Polish message>"}` with 404 (missing),
 409 (conflict: page changed, or confirmation needed), 413 (file too large),
