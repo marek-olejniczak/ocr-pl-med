@@ -8,6 +8,8 @@ import { useDocument, useDocuments } from './queries'
 import { useDialog } from './components/Dialog'
 import { useToast } from './components/Toast'
 import Sidebar from './components/Sidebar'
+import TextColumn from './components/TextColumn'
+import { usePageSaving } from './usePageSaving'
 import TopBar, { type View } from './components/TopBar'
 import type { DocumentSummary, Page } from './types'
 
@@ -21,10 +23,12 @@ export default function App() {
   const [view, setView] = useState<View>('split')
   const [dark, setDark] = useState<boolean>(initialDarkMode)
   const [uploading, setUploading] = useState(false)
+  const [hoveredLineId, setHoveredLineId] = useState<string | null>(null)
 
   const documents = useDocuments()
   const documentQuery = useDocument(documentId)
   const document = documentQuery.data
+  const saving = usePageSaving(documentId, showToast)
 
   // The selected page; the first page when nothing (or a missing page) is selected.
   let page: Page | undefined = undefined
@@ -109,6 +113,12 @@ export default function App() {
             {documents.isError && <span>Brak połączenia z serwerem aplikacji.</span>}
             {!documents.isError && <span>Wybierz dokument z listy albo dodaj nowy skan lub PDF (+).</span>}
           </div>
+        )}
+        {document !== undefined && page !== undefined && view !== 'scan' && (
+          <TextColumn document={document} selectedPage={page} job={null}
+                      hoveredLineId={hoveredLineId} onHoverLine={setHoveredLineId}
+                      onSelectPage={setPageId} onSaveLines={saving.save}
+                      onMessage={(text) => showToast(text)} />
         )}
       </main>
       {dialog}
