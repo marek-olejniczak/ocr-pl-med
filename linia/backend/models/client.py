@@ -102,11 +102,16 @@ class ModelClient:
                 source = photometric(image)
             result = self._call(profile, "POST", "/detect", json={
                 "image_base64": _encode(source), "options": profile.get("options", {})})
-            raw = result.get("lines") if isinstance(result, dict) else None
+            raw = None
+            if isinstance(result, dict):
+                raw = result.get("lines")
             if not isinstance(raw, list) or len(raw) > MAX_LINES:
                 raise Invalid("Nieprawidłowa liczba wykrytych linii.")
-            lines = [{"bbox": validate_bbox(line.get("bbox"), image.width, image.height),
-                      "score": validate_score(line.get("score"))} for line in raw]
+            lines = []
+            for found in raw:
+                bbox = validate_bbox(found.get("bbox"), image.width, image.height)
+                score = validate_score(found.get("score"))
+                lines.append({"bbox": bbox, "score": score})
         return lines
 
     def recognize(self, model_id: str, crops: List[Image.Image]) -> List[str]:
@@ -120,10 +125,14 @@ class ModelClient:
                 result = self._call(profile, "POST", "/predict_batch", json={
                     "images_base64": [_encode(crop) for crop in batch],
                     "options": profile.get("options", {})})
-                returned = result.get("texts") if isinstance(result, dict) else None
-                if (not isinstance(returned, list) or len(returned) != len(batch)
-                        or not all(isinstance(text, str) for text in returned)):
+                returned = None
+                if isinstance(result, dict):
+                    returned = result.get("texts")
+                if not isinstance(returned, list) or len(returned) != len(batch):
                     raise Invalid("OCR zwrócił inną liczbę tekstów niż wysłanych linii.")
+                for text in returned:
+                    if not isinstance(text, str):
+                        raise Invalid("OCR zwrócił inną liczbę tekstów niż wysłanych linii.")
                 texts.extend(returned)
         return texts
 

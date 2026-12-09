@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import io
 
 from fastapi.testclient import TestClient
@@ -95,3 +96,18 @@ def test_phone_photo_is_turned_upright(client):
     page = upload(client, buffer.getvalue(), filename="zdjecie.jpg").json()["pages"][0]
 
     assert (page["width"], page["height"]) == (200, 300)
+
+
+def test_built_frontend_is_served(tmp_path, settings, catalog, transport):
+    frontend = tmp_path / "dist"
+    frontend.mkdir()
+    (frontend / "index.html").write_text("<html>linia</html>", encoding="utf-8")
+    settings = dataclasses.replace(settings, frontend_dir=frontend)
+
+    with TestClient(create_app(settings, catalog=catalog, transport=transport)) as client:
+        assert client.get("/").text == "<html>linia</html>"
+        assert client.get("/api/health").json() == {"status": "ok"}  # the API still comes first
+
+
+def test_app_starts_without_built_frontend(client):
+    assert client.get("/").status_code == 404

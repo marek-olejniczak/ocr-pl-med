@@ -10,7 +10,13 @@ CHECKBOXES = str.maketrans({"☑": "[x]", "☒": "[x]", "☐": "[ ]", "✓": "[x
 
 def plain_text(document: dict) -> str:
     """Lines in reading order; pages separated by an empty line."""
-    return "\n\n".join("\n".join(line["text"] for line in page["lines"]) for page in document["pages"])
+    page_texts = []
+    for page in document["pages"]:
+        texts = []
+        for line in page["lines"]:
+            texts.append(line["text"])
+        page_texts.append("\n".join(texts))
+    return "\n\n".join(page_texts)
 
 
 def json_export(document: dict) -> str:
@@ -19,7 +25,10 @@ def json_export(document: dict) -> str:
 
 def layout_text(document: dict) -> str:
     """Monospace text that keeps the page's columns; pages separated by a form feed."""
-    return "\n\f\n".join(layout_page(page) for page in document["pages"])
+    page_texts = []
+    for page in document["pages"]:
+        page_texts.append(layout_page(page))
+    return "\n\f\n".join(page_texts)
 
 
 def layout_page(page: dict) -> str:
@@ -45,28 +54,47 @@ def layout_page(page: dict) -> str:
         for index, row in enumerate(rows):
             text = row.strip().expandtabs(4)
             if text:
-                fragments.append((y + (index + 0.5) * row_height, x, width, row_height, text))
+                centre_y = y + (index + 0.5) * row_height
+                fragments.append({"y": centre_y, "x": x, "width": width, "height": row_height, "text": text})
     if not fragments:
         return ""
 
-    cell_width = max(page["width"] / 160, median(width / len(text) for _, _, width, _, text in fragments))
-    row_height = median(height for _, _, _, height, _ in fragments)
-    fragments.sort()
+    char_widths = []
+    heights = []
+    for fragment in fragments:
+        char_widths.append(fragment["width"] / len(fragment["text"]))
+        heights.append(fragment["height"])
+    cell_width = max(page["width"] / 160, median(char_widths))
+    row_height = median(heights)
+    fragments.sort(key=_top_then_left)
 
-    rows = []
-    anchor = None
-    for y, x, _, _, text in fragments:
-        if anchor is None or y - anchor > row_height * 0.45:
-            gap = 0 if anchor is None else min(12, max(0, round((y - anchor) / row_height) - 1))
-            rows.extend([] for _ in range(gap + 1))
-            anchor = y
-        rows[-1].append((x, text.translate(CHECKBOXES)))
+    rows = []  # each row: a list of (x, text)
+    anchor = None  # centre y of the fragment that started the current row
+    for fragment in fragments:
+        starts_new_row = anchor is None or fragment["y"] - anchor > row_height * 0.45
+        if starts_new_row:
+            empty_rows = 0
+            if anchor is not None:
+                empty_rows = round((fragment["y"] - anchor) / row_height) - 1
+                empty_rows = min(12, max(0, empty_rows))
+            for _ in range(empty_rows + 1):
+                rows.append([])
+            anchor = fragment["y"]
+        rows[-1].append((fragment["x"], fragment["text"].translate(CHECKBOXES)))
 
     rendered = []
     for row in rows:
+        row.sort()  # left to right
         output = ""
-        for x, text in sorted(row):
+        for x, text in row:
             column = round(x / cell_width)
-            output += " " * max(1 if output else 0, column - len(output)) + text
+            spaces = column - len(output)
+            if output:
+                spaces = max(1, spaces)  # always at least one space between fragments
+            output += " " * max(0, spaces) + text
         rendered.append(output)
     return "\n".join(rendered)
+
+
+def _top_then_left(fragment: dict):
+    return (fragment["y"], fragment["x"])

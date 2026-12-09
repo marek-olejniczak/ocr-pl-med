@@ -24,4 +24,10 @@ def new_line(bbox: List[float], text: str = "", score: Optional[float] = None,
 
 def sort_reading_order(lines: List[dict]) -> List[dict]:
     """Top to bottom by the vertical centre of the box, then left to right."""
-    return sorted(lines, key=lambda line: (line["bbox"][1] + line["bbox"][3] / 2, line["bbox"][0]))
+    return sorted(lines, key=_reading_position)
+
+
+def _reading_position(line: dict):
+    x, y, width, height = line["bbox"]
+    centre_y = y + height / 2
+    return (centre_y, x)

@@ -111,6 +111,7 @@ def test_stale_revision_conflict(client, page):
     response = save(client, page, as_edits(page["lines"]))  # still based on the old revision
 
     assert response.status_code == 409
+    assert "confirm" not in response.json()  # nothing to confirm, the page must be reloaded
 
 
 def test_undo_redo_via_restore(client, page):

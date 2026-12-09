@@ -15,6 +15,17 @@ class Conflict(LiniaError):
     """The operation clashes with the current state, e.g. an old revision (409)."""
 
 
+class NeedsConfirmation(Conflict):
+    """The operation is allowed only after the user agrees (409).
+
+    `flag` names the request field the frontend sets to true when it asks again.
+    """
+
+    def __init__(self, message: str, flag: str):
+        super().__init__(message)
+        self.flag = flag
+
+
 class Invalid(LiniaError):
     """The input is well-formed but not acceptable (422)."""
 

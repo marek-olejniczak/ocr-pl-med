@@ -44,7 +44,11 @@ def get_document(conn: sqlite3.Connection, document_id: str) -> dict:
         raise NotFound("Dokument nie istnieje.")
     pages = conn.execute("SELECT * FROM pages WHERE document_id = ? ORDER BY number",
                          (document_id,)).fetchall()
-    return {**dict(row), "pages": [_page(conn, page) for page in pages]}
+    document = dict(row)
+    document["pages"] = []
+    for page in pages:
+        document["pages"].append(_page(conn, page))
+    return document
 
 
 def delete_document(conn: sqlite3.Connection, document_id: str) -> None:
@@ -76,12 +80,13 @@ def replace_page_lines(conn: sqlite3.Connection, document_id: str, page_id: str,
         raise Conflict("Strona zmieniła się w trakcie operacji. Odśwież dokument i ponów.")
 
     conn.execute("DELETE FROM lines WHERE page_id = ?", (page_id,))
-    conn.executemany(
-        "INSERT INTO lines (id, page_id, position, x, y, w, h, text, original_text, score,"
-        " source, ocr_model, corrected, stale) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [(line["id"], page_id, position, *line["bbox"], line["text"], line["original_text"],
-          line["score"], line["source"], line["ocr_model"], int(line["corrected"]), int(line["stale"]))
-         for position, line in enumerate(lines)])
+    for position, line in enumerate(lines):
+        x, y, w, h = line["bbox"]
+        conn.execute(
+            "INSERT INTO lines (id, page_id, position, x, y, w, h, text, original_text, score,"
+            " source, ocr_model, corrected, stale) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (line["id"], page_id, position, x, y, w, h, line["text"], line["original_text"],
+             line["score"], line["source"], line["ocr_model"], int(line["corrected"]), int(line["stale"])))
 
     revision = expected_revision + 1
     conn.execute("UPDATE pages SET revision = ? WHERE id = ?", (revision, page_id))

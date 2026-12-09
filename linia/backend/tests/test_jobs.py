@@ -104,6 +104,7 @@ def test_detect_on_page_with_lines_requires_confirmation(client, calls):
     refused = client.post(route, json={"action": "detect", "detector_id": "det"})
     assert refused.status_code == 409
     assert refused.json()["detail"] == "Przetwarzanie zastąpi istniejące ramki i tekst. Potwierdź operację."
+    assert refused.json()["confirm"] == "replace_existing"  # the flag the frontend has to set
 
     accepted = client.post(route, json={"action": "detect", "detector_id": "det", "replace_existing": True})
     assert accepted.status_code == 202
@@ -280,6 +281,7 @@ def test_remote_model_needs_confirmation(client, calls):
 
     assert refused.status_code == 409
     assert refused.json()["detail"] == "Obraz zostanie wysłany do zdalnego modelu Zdalny OCR. Potwierdź operację."
+    assert refused.json()["confirm"] == "allow_remote"
     assert accepted.status_code == 202
 
 

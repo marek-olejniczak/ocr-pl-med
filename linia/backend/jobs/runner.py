@@ -36,11 +36,15 @@ class JobRunner:
         self._futures: Dict[str, Future] = {}
 
     def submit(self, document_id: str, plan: dict) -> dict:
-        active = sum(not future.done() for future in self._futures.values())
-        if active >= MAX_ACTIVE_JOBS:
+        # forget finished jobs, keep the ones still queued or running
+        unfinished = {}
+        for job_id, future in self._futures.items():
+            if not future.done():
+                unfinished[job_id] = future
+        self._futures = unfinished
+        if len(self._futures) >= MAX_ACTIVE_JOBS:
             raise QueueFull("Kolejka jest pełna. Poczekaj na zakończenie zadania.")
         job = self.create_job(document_id, plan)
-        self._futures = {key: future for key, future in self._futures.items() if not future.done()}
         self._futures[job["id"]] = self._executor.submit(self.run, job["id"], plan)
         return job
 
@@ -54,11 +58,8 @@ class JobRunner:
 
     def run(self, job_id: str, plan: dict) -> None:
         """Process the planned pages. Never raises: failures end up in the job."""
-        stage = "queued"
 
         def update(**fields) -> None:
-            nonlocal stage
-            stage = fields.get("stage", stage)
             with self.db.transaction() as conn:
                 repository.update_job(conn, job_id, **fields)
 
@@ -85,6 +86,8 @@ class JobRunner:
         except LiniaError as error:
             update(status="error", error=str(error))
         except Exception as error:  # noqa: BLE001 - a worker thread must not die silently
+            with self.db.transaction() as conn:
+                stage = repository.get_job(conn, job_id)["stage"]
             # no document content in logs, only where and what kind of failure
             logger.error("Job %s failed at stage %s: %s", job_id, stage, type(error).__name__)
             update(status="error", error=GENERIC_ERROR)
@@ -102,8 +105,11 @@ class JobRunner:
         pdf_items = []
         if plan["action"] == "auto":
             pdf_items = load_pdf_items(self.data_dir, document_id, page["id"])
-        lines = process_page(page, image_path, pdf_items, plan, self.models,
-                             on_stage=lambda name: update(stage=name))
+
+        def report_stage(name: str) -> None:
+            update(stage=name)
+
+        lines = process_page(page, image_path, pdf_items, plan, self.models, on_stage=report_stage)
         try:
             with self.db.transaction() as conn:
                 # still checks the revision: an edit during inference wins over the job

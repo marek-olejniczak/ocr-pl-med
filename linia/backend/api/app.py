@@ -11,12 +11,13 @@ from typing import List, Optional
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from ..db import repository
 from ..db.database import Database
 from ..jobs.runner import JobRunner
-from ..errors import Conflict, Invalid, LiniaError, NotFound, QueueFull
+from ..errors import Conflict, Invalid, LiniaError, NeedsConfirmation, NotFound, QueueFull
 from ..models.catalog import load_catalog
 from ..models.client import ModelClient
 from ..settings import Settings
@@ -59,9 +60,22 @@ def create_app(settings: Optional[Settings] = None, catalog: Optional[List[dict]
 
     @app.exception_handler(LiniaError)
     async def domain_error(request: Request, error: LiniaError):
-        return JSONResponse({"detail": str(error)}, status_code=STATUS_CODES.get(type(error), 400))
+        body = {"detail": str(error)}
+        if isinstance(error, NeedsConfirmation):
+            body["confirm"] = error.flag
+        status = 400
+        for error_class, code in STATUS_CODES.items():
+            if isinstance(error, error_class):
+                status = code
+                break
+        return JSONResponse(body, status_code=status)
 
     app.include_router(router)
+
+    # The built frontend (npm run build), served from the same address as the API.
+    # Mounted after the API routes, so /api/... always wins.
+    if (settings.frontend_dir / "index.html").exists():
+        app.mount("/", StaticFiles(directory=settings.frontend_dir, html=True), name="frontend")
     # Added last, so it runs first: reject requests for unknown host names.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
     return app

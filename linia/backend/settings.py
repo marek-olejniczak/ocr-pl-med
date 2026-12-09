@@ -17,7 +17,25 @@ LOCAL_MODEL_HOSTS = {"localhost", "127.0.0.1", "::1", "host.docker.internal"}
 
 
 def _split(value: str) -> List[str]:
-    return [item.strip() for item in value.split(",") if item.strip()]
+    """"a, b,,c" -> ["a", "b", "c"]"""
+    items = []
+    for item in value.split(","):
+        item = item.strip()
+        if item:
+            items.append(item)
+    return items
+
+
+def _default_origins() -> List[str]:
+    return _split(DEFAULT_ORIGINS)
+
+
+def _default_hosts() -> List[str]:
+    return _split(DEFAULT_HOSTS)
+
+
+def _default_model_hosts() -> Set[str]:
+    return set(LOCAL_MODEL_HOSTS)
 
 
 @dataclass(frozen=True)
@@ -26,9 +44,11 @@ class Settings:
     models_config: Path = LINIA_DIR / "models.yaml"
     compose_path: Path = REPO_DIR / "benchmark" / "docker-compose.yml"
     service_host: str = "127.0.0.1"
-    allowed_origins: List[str] = field(default_factory=lambda: _split(DEFAULT_ORIGINS))
-    allowed_hosts: List[str] = field(default_factory=lambda: _split(DEFAULT_HOSTS))
-    local_model_hosts: Set[str] = field(default_factory=lambda: set(LOCAL_MODEL_HOSTS))
+    # Lists and sets need default_factory: a function that builds a fresh copy for every Settings.
+    allowed_origins: List[str] = field(default_factory=_default_origins)
+    allowed_hosts: List[str] = field(default_factory=_default_hosts)
+    local_model_hosts: Set[str] = field(default_factory=_default_model_hosts)
+    frontend_dir: Path = LINIA_DIR / "frontend" / "dist"
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -42,4 +62,5 @@ class Settings:
             allowed_origins=_split(env.get("OCR_ALLOWED_ORIGINS", DEFAULT_ORIGINS)),
             allowed_hosts=_split(env.get("OCR_ALLOWED_HOSTS", DEFAULT_HOSTS)),
             local_model_hosts=LOCAL_MODEL_HOSTS | set(_split(env.get("OCR_LOCAL_MODEL_HOSTS", ""))),
+            frontend_dir=Path(env.get("OCR_FRONTEND_DIR", defaults.frontend_dir)),
         )

@@ -56,37 +56,63 @@ def extract_page_items(page: fitz.Page, width: int, height: int) -> Tuple[bool, 
     Returns (has_text, items). A page without letters or digits counts as a
     scan: its text items are dropped (stray glyphs) but checkboxes are kept.
     """
-    scale = PDF_DPI / 72
-    bounds = fitz.Rect(0, 0, width, height)
-
-    def item(rect, text: str, source: str):
-        box = (fitz.Rect(rect) * scale) & bounds  # clip to the page
-        if box.is_empty or not box.is_valid:
-            return None
-        line = new_line([box.x0, box.y0, box.width, box.height], text, source=source)
-        line.update(original_text=text, corrected=False)
-        return line
-
+    page_bounds = fitz.Rect(0, 0, width, height)
     items = []
+
     # Widget appearance streams may contain glyphs that look like unrelated
     # text, so annotations are left out of the text layer.
     flags = fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES
     text_page = fitz.TextPage(page.get_displaylist(annots=False).get_textpage(flags))
     for block in text_page.extractDICT()["blocks"]:
         for pdf_line in block.get("lines", []):
-            text = "".join(span["text"] for span in pdf_line["spans"]).strip()
-            if text and (entry := item(pdf_line["bbox"], text, "pdf")):
-                items.append(entry)
-    has_text = any(char.isalnum() for entry in items for char in entry["text"])
+            text = ""
+            for span in pdf_line["spans"]:
+                text += span["text"]
+            text = text.strip()
+            if not text:
+                continue
+            line = _pdf_line(pdf_line["bbox"], text, "pdf", page_bounds)
+            if line is not None:
+                items.append(line)
+
+    has_text = False
+    for line in items:
+        if _has_letter_or_digit(line["text"]):
+            has_text = True
+            break
     if not has_text:
-        items.clear()
+        items = []
 
     # Widget rectangles are in unrotated page space; text above is already rotated.
     for widget in page.widgets(types=(fitz.PDF_WIDGET_TYPE_CHECKBOX,)):
         on_state = widget.on_state()
         if on_state is None:
             continue
-        checked = widget.field_value == on_state
-        if entry := item(widget.rect * page.rotation_matrix, "[x]" if checked else "[ ]", "pdf-checkbox"):
-            items.append(entry)
+        if widget.field_value == on_state:
+            text = "[x]"
+        else:
+            text = "[ ]"
+        line = _pdf_line(widget.rect * page.rotation_matrix, text, "pdf-checkbox", page_bounds)
+        if line is not None:
+            items.append(line)
     return has_text, items
+
+
+def _pdf_line(rect, text: str, source: str, page_bounds: fitz.Rect):
+    """A line from a PDF rectangle (in points), or None if it lies outside the page."""
+    scale = PDF_DPI / 72
+    box = fitz.Rect(rect) * scale
+    box = box & page_bounds  # clip to the page
+    if box.is_empty or not box.is_valid:
+        return None
+    line = new_line([box.x0, box.y0, box.width, box.height], text, source=source)
+    line["original_text"] = text
+    line["corrected"] = False
+    return line
+
+
+def _has_letter_or_digit(text: str) -> bool:
+    for char in text:
+        if char.isalnum():
+            return True
+    return False
