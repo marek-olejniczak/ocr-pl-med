@@ -985,7 +985,7 @@ kbd {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  top: 84px; /* under the top bar, away from the scan toolbar */
   transform: translateX(-50%);
   min-height: 42px;
   max-width: 560px;

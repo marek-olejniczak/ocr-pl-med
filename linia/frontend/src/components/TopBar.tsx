@@ -3,6 +3,7 @@
 
 import type { ReactNode } from 'react'
 import { Columns2, FileImage, Moon, Sun, Text } from 'lucide-react'
+import { plural } from '../polish'
 import type { Job, LiniaDocument } from '../types'
 
 export type View = 'scan' | 'split' | 'text'
@@ -97,15 +98,6 @@ function ViewButton({ view, current, onView, icon, label }: ViewButtonProps) {
   return <button className={className} onClick={() => onView(view)}>{icon}{label}</button>
 }
 
-// Polish plural: 1 strona, 2-4 strony, 5+ stron (12-14 stron).
 export function pagesWord(count: number): string {
-  if (count === 1) {
-    return 'strona'
-  }
-  const lastDigit = count % 10
-  const lastTwo = count % 100
-  if (lastDigit >= 2 && lastDigit <= 4 && (lastTwo < 12 || lastTwo > 14)) {
-    return 'strony'
-  }
-  return 'stron'
+  return plural(count, 'strona', 'strony', 'stron')
 }

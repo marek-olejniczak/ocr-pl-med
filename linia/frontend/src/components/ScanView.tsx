@@ -2,11 +2,12 @@
 // and the switch to the processing stages preview.
 
 import { useEffect, useRef, useState } from 'react'
-import { Minus, PenLine, Plus, Redo2, SquareDashed, Undo2 } from 'lucide-react'
+import { Layers, Minus, PenLine, Plus, Redo2, SquareDashed, Undo2 } from 'lucide-react'
 import { pageImageUrl } from '../api'
 import { removeLine } from '../lines'
 import type { Line, LiniaDocument, Page } from '../types'
 import PageCanvas from './PageCanvas'
+import StagesPanel from './StagesPanel'
 
 const MIN_ZOOM = 0.5
 const MAX_ZOOM = 3
@@ -16,6 +17,7 @@ const SIDE_MARGIN = 40 // pixels left free around the page at 100 %
 type Props = {
   document: LiniaDocument
   page: Page
+  detectorId: string | null
   hoveredLineId: string | null
   canUndo: boolean
   canRedo: boolean
@@ -31,6 +33,7 @@ export default function ScanView(props: Props) {
   const [showBoxes, setShowBoxes] = useState(false)
   const [editMode, setEditMode] = useState(false)
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null)
+  const [showStages, setShowStages] = useState(false)
   const columnWidth = useWidth()
 
   // Another page: nothing is selected there.
@@ -75,7 +78,8 @@ export default function ScanView(props: Props) {
 
   return (
     <section className="scan-column" ref={columnWidth.ref}>
-      <div className="scan-scroller">
+      {showStages && <StagesPanel document={props.document} page={page} detectorId={props.detectorId} />}
+      <div className="scan-scroller" hidden={showStages}>
         {scale > 0 && (
           <PageCanvas imageUrl={pageImageUrl(props.document.id, page.id)} page={page} scale={scale}
                       showBoxes={showBoxes} editMode={editMode}
@@ -85,7 +89,7 @@ export default function ScanView(props: Props) {
         )}
       </div>
 
-      {editMode && (
+      {editMode && !showStages && (
         <div className="edit-hint glass">
           Przeciągnij po pustym miejscu, żeby dodać ramkę · <kbd>Delete</kbd> usuwa zaznaczoną
         </div>
@@ -107,6 +111,9 @@ export default function ScanView(props: Props) {
                 onClick={props.onUndo}><Undo2 size={16} /></button>
         <button className="icon-button" title="Ponów (⇧⌘Z)" disabled={!props.canRedo}
                 onClick={props.onRedo}><Redo2 size={16} /></button>
+        <div className="vsep" />
+        <button className={showStages ? 'icon-button on' : 'icon-button'} title="Podgląd etapów przetwarzania"
+                onClick={() => setShowStages(!showStages)}><Layers size={16} />Etapy</button>
       </div>
     </section>
   )
