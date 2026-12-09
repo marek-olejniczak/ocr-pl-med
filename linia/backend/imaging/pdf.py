@@ -11,7 +11,7 @@ from typing import Iterator, List, Tuple
 import fitz
 from PIL import Image
 
-from ..errors import Invalid
+from ..errors import Invalid, NotFound
 from ..services.lines import new_line
 
 PDF_DPI = 200
@@ -35,6 +35,19 @@ def render_pages(content: bytes) -> Iterator[Tuple[Image.Image, fitz.Page]]:
                 raise Invalid("Strona PDF jest zbyt duża.")
             pixmap = page.get_pixmap(dpi=PDF_DPI, alpha=False, colorspace=fitz.csRGB)
             yield Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples), page
+
+
+def render_page(content: bytes, number: int) -> Image.Image:
+    """Render one page of the PDF. `number` counts from 1, like page numbers in the app."""
+    pdf = fitz.open(stream=content, filetype="pdf")
+    try:
+        if number < 1 or number > len(pdf):
+            raise NotFound("Strona nie istnieje.")
+        page = pdf[number - 1]
+        pixmap = page.get_pixmap(dpi=PDF_DPI, alpha=False, colorspace=fitz.csRGB)
+        return Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
+    finally:
+        pdf.close()
 
 
 def extract_page_items(page: fitz.Page, width: int, height: int) -> Tuple[bool, List[dict]]:
