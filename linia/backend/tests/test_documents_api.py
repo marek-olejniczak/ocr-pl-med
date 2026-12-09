@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import io
+
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from linia.backend.api.app import create_app
 from linia.backend.tests.helpers import png_bytes, upload
@@ -80,3 +83,15 @@ def test_untrusted_host_rejected(client):
     response = client.get("/api/health", headers={"Host": "evil.example"})
 
     assert response.status_code == 400
+
+
+def test_phone_photo_is_turned_upright(client):
+    """Phones often store the rotation only in EXIF (orientation 6 = turn 90 degrees clockwise)."""
+    buffer = io.BytesIO()
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    Image.new("RGB", (300, 200), "white").save(buffer, format="JPEG", exif=exif)
+
+    page = upload(client, buffer.getvalue(), filename="zdjecie.jpg").json()["pages"][0]
+
+    assert (page["width"], page["height"]) == (200, 300)

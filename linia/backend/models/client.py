@@ -39,7 +39,8 @@ class ModelClient:
         # trust_env=False: never send page images through a system proxy
         self.http = httpx.Client(timeout=300, transport=transport, trust_env=False)
         self._states: Dict[str, str] = {}
-        self._lock = threading.Lock()
+        # one lock per model: a second caller waits for the load in progress
+        self._load_locks = {model_id: threading.Lock() for model_id in self.catalog}
 
     # --- catalog -------------------------------------------------------------
 
@@ -48,6 +49,10 @@ class ModelClient:
         if profile is None or profile["kind"] != kind:
             raise Invalid("Wybierz prawidłowy model detekcji / OCR.")
         return profile
+
+    def is_remote(self, profile: dict) -> bool:
+        """True when the service runs on another machine, so page images leave this one."""
+        return urlparse(profile["url"]).hostname not in self.local_hosts
 
     def state(self, model_id: str) -> str:
         return self._states.get(model_id, "unloaded")
@@ -72,7 +77,7 @@ class ModelClient:
         return {
             "id": profile["id"], "name": profile["name"], "kind": profile["kind"], "url": profile["url"],
             "status": state, "message": message,
-            "remote": urlparse(profile["url"]).hostname not in self.local_hosts,
+            "remote": self.is_remote(profile),
         }
 
     def statuses(self) -> List[dict]:
@@ -87,7 +92,7 @@ class ModelClient:
         return self.status(model_id)
 
     def detect(self, model_id: str, image: Image.Image) -> List[dict]:
-        """Line boxes on the page, top to bottom: [{"bbox": [x, y, w, h], "score": float}]."""
+        """Line boxes on the page: [{"bbox": [x, y, w, h], "score": float}], in the service's order."""
         profile = self.profile(model_id, "detector")
         self._ensure_loaded(profile)
         with self._marking_errors(model_id):
@@ -102,7 +107,7 @@ class ModelClient:
                 raise Invalid("Nieprawidłowa liczba wykrytych linii.")
             lines = [{"bbox": validate_bbox(line.get("bbox"), image.width, image.height),
                       "score": validate_score(line.get("score"))} for line in raw]
-        return sorted(lines, key=lambda line: line["bbox"][1] + line["bbox"][3] / 2)
+        return lines
 
     def recognize(self, model_id: str, crops: List[Image.Image]) -> List[str]:
         """One text per crop, in the same order."""
@@ -134,13 +139,13 @@ class ModelClient:
 
     def _ensure_loaded(self, profile: dict) -> None:
         model_id = profile["id"]
-        with self._lock:
+        with self._load_locks[model_id]:
             if self._states.get(model_id) == "ready":
                 return
             self._states[model_id] = "loading"
-        with self._marking_errors(model_id):
-            self._call(profile, "POST", "/load", json={"options": profile.get("options", {})})
-        self._states[model_id] = "ready"
+            with self._marking_errors(model_id):
+                self._call(profile, "POST", "/load", json={"options": profile.get("options", {})})
+            self._states[model_id] = "ready"
 
     @contextmanager
     def _marking_errors(self, model_id: str) -> Iterator[None]:

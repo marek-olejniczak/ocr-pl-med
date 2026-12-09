@@ -39,12 +39,16 @@ def plan_job(document: dict, request: dict, models: ModelClient) -> dict:
 
     action = request["action"]
     actions = {page_action(action, page) for page in pages}
+    used = []
     if actions & {"detect", "pipeline"}:
-        models.profile(request.get("detector_id"), "detector")
+        used.append(models.profile(request.get("detector_id"), "detector"))
     if action != "recognize" and not request.get("replace_existing") and any(page["lines"] for page in pages):
         raise Conflict("Przetwarzanie zastąpi istniejące ramki i tekst. Potwierdź operację.")
     if actions & {"recognize", "pipeline"}:
-        models.profile(request.get("ocr_id"), "ocr")
+        used.append(models.profile(request.get("ocr_id"), "ocr"))
+    for profile in used:
+        if models.is_remote(profile) and not request.get("allow_remote"):
+            raise Conflict(f"Obraz zostanie wysłany do zdalnego modelu {profile['name']}. Potwierdź operację.")
 
     line_ids = set(request.get("line_ids") or [])
     # Detection replaces every line of a page, so a selection only makes sense
@@ -72,8 +76,8 @@ def process_page(page: dict, image_path: Path, pdf_items: List[dict], plan: dict
 
     if action in {"detect", "pipeline"}:
         on_stage("detecting")
-        lines = [new_line(found["bbox"], score=found["score"], source="auto")
-                 for found in models.detect(plan["detector_id"], image)]
+        lines = sort_reading_order([new_line(found["bbox"], score=found["score"], source="auto")
+                                    for found in models.detect(plan["detector_id"], image)])
     if action in {"recognize", "pipeline"}:
         on_stage("recognizing")
         _recognize(image, lines, plan, models)

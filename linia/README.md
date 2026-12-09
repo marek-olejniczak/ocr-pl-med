@@ -44,7 +44,7 @@ plus every service in `benchmark/docker-compose.yml` as an OCR model.
 | `OCR_SERVICE_HOST` | `127.0.0.1` | host of the model services (e.g. `host.docker.internal`) |
 | `OCR_ALLOWED_HOSTS` | `127.0.0.1,localhost,[::1],testserver` | accepted `Host` headers |
 | `OCR_ALLOWED_ORIGINS` | ports 8787 and 5173 on localhost | origins allowed to write |
-| `OCR_LOCAL_MODEL_HOSTS` | – | extra hosts treated as local (no "remote" warning) |
+| `OCR_LOCAL_MODEL_HOSTS` | – | extra hosts treated as local (no confirmation needed: jobs on other hosts need `allow_remote`) |
 
 ### API
 

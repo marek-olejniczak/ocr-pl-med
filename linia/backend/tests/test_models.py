@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 
 import httpx
 import pytest
@@ -163,7 +165,7 @@ def test_recognize_batches_by_16():
     assert texts == ["tekst"] * 20
 
 
-def test_detect_returns_sorted_lines():
+def test_detect_returns_lines_in_service_order():
     def handler(request):
         return httpx.Response(200, json={"lines": [
             {"bbox": [5, 100, 50, 20], "score": 0.7},
@@ -172,8 +174,28 @@ def test_detect_returns_sorted_lines():
 
     lines = make_client(handler).detect("det", Image.new("RGB", (200, 300)))
 
-    assert lines == [{"bbox": [5.0, 10.0, 50.0, 20.0], "score": 0.9},
-                     {"bbox": [5.0, 100.0, 50.0, 20.0], "score": 0.7}]
+    assert lines == [{"bbox": [5.0, 100.0, 50.0, 20.0], "score": 0.7},
+                     {"bbox": [5.0, 10.0, 50.0, 20.0], "score": 0.9}]
+
+
+def test_parallel_loads_send_one_load_request():
+    loads = []
+
+    def handler(request):
+        if request.url.path == "/load":
+            loads.append(1)
+            time.sleep(0.2)
+        return httpx.Response(200, json={})
+
+    client = make_client(handler)
+    threads = [threading.Thread(target=client.load, args=("ocr",)) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert len(loads) == 1
+    assert client.state("ocr") == "ready"
 
 
 def test_detect_rejects_box_outside_page():

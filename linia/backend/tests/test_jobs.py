@@ -204,7 +204,7 @@ def planned(client, document_id, request):
     return state.runner.create_job(document_id, plan), plan
 
 
-def test_page_edited_after_submit_fails_job(client, calls):
+def test_page_edited_after_submit_is_skipped(client, calls):
     document = upload(client, png_bytes()).json()
     job, plan = planned(client, document["id"], dict(PIPELINE))
     page = first_page(client, document["id"])
@@ -214,9 +214,73 @@ def test_page_edited_after_submit_fails_job(client, calls):
     client.app.state.runner.run(job["id"], plan)
 
     finished = client.get(f"/api/jobs/{job['id']}").json()
-    assert finished["status"] == "error"
-    assert finished["error"] == "Strona zmieniła się od zlecenia zadania. Ponów przetwarzanie."
+    assert finished["status"] == "done"
+    assert finished["error"] == "Pominięto strony zmienione w trakcie przetwarzania: 1."
     assert first_page(client, document["id"]) == mine
+
+
+def test_edited_page_does_not_stop_the_rest_of_the_document(client, calls):
+    document = pdf_upload(client, text_pdf(pages=2)).json()
+    job, plan = planned(client, document["id"], dict(PIPELINE))
+    first = first_page(client, document["id"])
+    with client.app.state.db.transaction() as conn:
+        repository.replace_page_lines(conn, document["id"], first["id"], 0, [])
+
+    client.app.state.runner.run(job["id"], plan)
+
+    finished = client.get(f"/api/jobs/{job['id']}").json()
+    assert (finished["status"], finished["completed"]) == ("done", 2)
+    assert finished["error"] == "Pominięto strony zmienione w trakcie przetwarzania: 1."
+    pages = client.get(f"/api/documents/{document['id']}").json()["pages"]
+    assert pages[0]["lines"] == []
+    assert [line["text"] for line in pages[1]["lines"]] == ["linia 1", "linia 2"]
+
+
+def test_edit_during_inference_wins_over_the_job(client, calls, model_responses):
+    document = upload(client, png_bytes()).json()
+    page = first_page(client, document["id"])
+    detect = model_responses["/detect"]
+
+    def detect_while_person_edits(request):
+        with client.app.state.db.transaction() as conn:
+            repository.replace_page_lines(conn, document["id"], page["id"], 0, [])
+        return detect(request)
+
+    model_responses["/detect"] = detect_while_person_edits
+
+    job = run_job(client, document["id"], **PIPELINE)
+
+    assert job["status"] == "done"
+    assert job["error"] == "Pominięto strony zmienione w trakcie przetwarzania: 1."
+    assert first_page(client, document["id"])["lines"] == []
+
+
+def test_detected_lines_follow_reading_order(client, calls, model_responses):
+    model_responses["/detect"] = lambda request: httpx.Response(200, json={"lines": [
+        {"bbox": [100, 20, 50, 25], "score": 0.9},
+        {"bbox": [10, 22, 50, 21], "score": 0.8},
+    ]})
+    document = upload(client, png_bytes()).json()
+
+    run_job(client, document["id"], action="detect", detector_id="det")
+
+    assert [line["bbox"][0] for line in first_page(client, document["id"])["lines"]] == [10.0, 100.0]
+
+
+REMOTE_OCR = dict(OCR, id="remote", name="Zdalny OCR", url="http://10.0.0.5:8008")
+
+
+@pytest.mark.parametrize("catalog", [[dict(DETECTOR), dict(OCR), dict(REMOTE_OCR)]])
+def test_remote_model_needs_confirmation(client, calls):
+    document = upload(client, png_bytes()).json()
+    request = {"action": "pipeline", "detector_id": "det", "ocr_id": "remote"}
+
+    refused = client.post(f"/api/documents/{document['id']}/jobs", json=request)
+    accepted = client.post(f"/api/documents/{document['id']}/jobs", json={**request, "allow_remote": True})
+
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == "Obraz zostanie wysłany do zdalnego modelu Zdalny OCR. Potwierdź operację."
+    assert accepted.status_code == 202
 
 
 def test_ocr_wrong_count_fails_job_and_keeps_page(client, calls, model_responses):

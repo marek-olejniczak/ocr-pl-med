@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import List
 from uuid import uuid4
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from ..db import repository
 from ..db.database import Database
@@ -111,7 +111,8 @@ def _import_image(directory: Path, content: bytes, limits: PageLimits) -> List[d
     try:
         with Image.open(io.BytesIO(content)) as source:
             limits.check(source.width, source.height)  # before decoding the pixels
-            image = source.convert("RGB")
+            # Phones often store the rotation only in EXIF; apply it to the pixels.
+            image = ImageOps.exif_transpose(source).convert("RGB")
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
         raise Invalid(UNREADABLE) from error
     return [_save_page(directory, geometric(image), number=1, has_pdf_text=None)]

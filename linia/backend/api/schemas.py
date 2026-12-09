@@ -34,3 +34,4 @@ class JobRequest(BaseModel):
     line_ids: List[str] = []  # empty: all lines of the pages
     overwrite_corrected: bool = False
     replace_existing: bool = False
+    allow_remote: bool = False  # the user confirmed sending images to a remote model

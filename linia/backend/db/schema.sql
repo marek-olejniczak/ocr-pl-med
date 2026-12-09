@@ -57,6 +57,6 @@ CREATE TABLE IF NOT EXISTS jobs (
     completed    INTEGER NOT NULL,
     total        INTEGER NOT NULL,
     page_number  INTEGER NULL,
-    error        TEXT NULL,
+    error        TEXT NULL,             -- failure message, or for a done job a note about skipped pages
     created_at   TEXT NOT NULL
 );

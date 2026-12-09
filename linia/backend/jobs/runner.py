@@ -66,10 +66,17 @@ class JobRunner:
             update(status="running")
             with self.db.transaction() as conn:
                 document_id = repository.get_job(conn, job_id)["document_id"]
+            skipped = []
             for index, page_id in enumerate(plan["page_ids"]):
-                self._process(document_id, page_id, plan, update)
+                with self.db.transaction() as conn:
+                    page = repository.get_page(conn, document_id, page_id)
+                update(page_number=page["number"], stage="preparing")
+                if not self._process(document_id, page, plan, update):
+                    skipped.append(str(page["number"]))
                 update(completed=index + 1)
-            update(status="done", stage="done")
+            # a finished job uses `error` for a note about the pages it left alone
+            note = f"Pominięto strony zmienione w trakcie przetwarzania: {', '.join(skipped)}." if skipped else None
+            update(status="done", stage="done", error=note)
         except NotFound:
             update(status="error", error="Dokument został usunięty.")
         except LiniaError as error:
@@ -79,23 +86,26 @@ class JobRunner:
             logger.error("Job %s failed at stage %s: %s", job_id, stage, type(error).__name__)
             update(status="error", error=GENERIC_ERROR)
 
-    def _process(self, document_id: str, page_id: str, plan: dict, update) -> None:
-        with self.db.transaction() as conn:
-            page = repository.get_page(conn, document_id, page_id)
-        update(page_number=page["number"], stage="preparing")
-        expected = plan["revisions"][page_id]
+    def _process(self, document_id: str, page: dict, plan: dict, update) -> bool:
+        """Process one page. False if a person edited it since the job was planned:
+        their edit wins and the page is skipped, the rest of the job goes on."""
+        expected = plan["revisions"][page["id"]]
         if page["revision"] != expected:
-            raise Conflict("Strona zmieniła się od zlecenia zadania. Ponów przetwarzanie.")
+            return False
 
-        image_path = page_image_path(self.data_dir, document_id, page_id)
+        image_path = page_image_path(self.data_dir, document_id, page["id"])
         if not image_path.exists():  # the document was deleted a moment ago
             raise NotFound("Dokument został usunięty.")
-        pdf_items = load_pdf_items(self.data_dir, document_id, page_id) if plan["action"] == "auto" else []
+        pdf_items = load_pdf_items(self.data_dir, document_id, page["id"]) if plan["action"] == "auto" else []
         lines = process_page(page, image_path, pdf_items, plan, self.models,
                              on_stage=lambda name: update(stage=name))
-        with self.db.transaction() as conn:
-            # still checks the revision: an edit during inference wins over the job
-            repository.replace_page_lines(conn, document_id, page_id, expected, lines)
+        try:
+            with self.db.transaction() as conn:
+                # still checks the revision: an edit during inference wins over the job
+                repository.replace_page_lines(conn, document_id, page["id"], expected, lines)
+        except Conflict:
+            return False
+        return True
 
     def close(self) -> None:
         self._executor.shutdown(wait=True, cancel_futures=True)
