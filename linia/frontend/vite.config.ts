@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
 // During development Vite serves the app on port 5173 and passes /api calls
@@ -11,4 +11,6 @@ export default defineConfig({
     port: 5173,
     proxy: { '/api': backend },
   },
+  // unit tests sit next to the code; tests/ holds the Playwright browser test
+  test: { include: ['src/**/*.test.ts'] },
 })

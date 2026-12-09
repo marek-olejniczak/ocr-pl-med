@@ -41,7 +41,7 @@ plus every service in `benchmark/docker-compose.yml` as an OCR model.
 | Variable | Default | Meaning |
 |---|---|---|
 | `OCR_DATA_DIR` | `linia/data` | database and page images |
-| `OCR_MODELS_CONFIG` | `linia/models.yaml` | model catalog (`models.docker.yaml` inside Docker) |
+| `OCR_MODELS_CONFIG` | `linia/models.yaml` | model catalog (`docker/models.yaml` inside Docker) |
 | `OCR_COMPOSE_PATH` | `benchmark/docker-compose.yml` | where OCR services are discovered |
 | `OCR_SERVICE_HOST` | `127.0.0.1` | host of the model services (e.g. `host.docker.internal`) |
 | `OCR_ALLOWED_HOSTS` | `127.0.0.1,localhost,[::1],testserver` | accepted `Host` headers |

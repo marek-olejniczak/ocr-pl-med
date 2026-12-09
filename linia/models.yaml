@@ -3,7 +3,10 @@ models:
     name: YOLO · linie
     kind: detector
     url: http://127.0.0.1:8101
-    photometric: true
+    # photometric (CLAHE, grid removal, ink separation) is off: on squared
+    # paper with a grey grid it turns the grid into ink and YOLO finds almost
+    # no lines (scans data1/3/4/5: 32->8, 20->3, 21->4, 5->0); on plain pages no gain.
+    photometric: false
     options:
       conf: 0.25
   - id: surya-lines

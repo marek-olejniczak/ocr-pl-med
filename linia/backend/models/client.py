@@ -156,7 +156,7 @@ class ModelClient:
             response.raise_for_status()
         except httpx.HTTPError:
             return {"available": False,
-                    "message": "Korektor niedostępny. Uruchom: ocr-postprocess serve --port 5056 --preload"}
+                    "message": "Korektor niedostępny – usługa korekty nie odpowiada."}
         return {"available": True, "message": "Korektor gotowy."}
 
     def correct_texts(self, texts: List[str]) -> List[str]:
