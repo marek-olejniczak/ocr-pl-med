@@ -54,9 +54,12 @@ def prepared_image(data_dir: Path, document: dict, page: dict) -> Image.Image:
         return source.convert("RGB")
 
 
-def detector_input_image(data_dir: Path, document: dict, page: dict, profile: dict) -> Image.Image:
+def detector_input_image(data_dir: Path, document: dict, page: dict, profile: dict,
+                         use_photometric: bool = True) -> Image.Image:
     if not profile.get("photometric"):
         raise NotFound("Ten detektor nie używa preprocessingu.")
+    if not use_photometric:
+        raise NotFound("Przeróbka obrazu wyłączona – detektor dostaje stronę z etapu 2.")
     image = prepared_image(data_dir, document, page)
     try:
         return photometric(image)

@@ -106,7 +106,7 @@ def process_page(page: dict, image_path: Path, pdf_items: List[dict], plan: dict
     if action in {"detect", "pipeline"}:
         on_stage("detecting")
         lines = []
-        for found in models.detect(plan["detector_id"], image):
+        for found in models.detect(plan["detector_id"], image, plan.get("photometric", True)):
             lines.append(new_line(found["bbox"], score=found["score"], source="auto"))
         lines = sort_reading_order(lines)
     if action in {"recognize", "pipeline"}:

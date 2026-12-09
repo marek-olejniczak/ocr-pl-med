@@ -31,6 +31,7 @@ type Props = {
   document: LiniaDocument
   page: Page
   detectorId: string | null
+  photometric: boolean // the "Przeróbka obrazu" switch
 }
 
 type StageImage = {
@@ -38,7 +39,7 @@ type StageImage = {
   error: string | null // why the stage is not available
 }
 
-export default function StagesPanel({ document, page, detectorId }: Props) {
+export default function StagesPanel({ document, page, detectorId, photometric }: Props) {
   const [selected, setSelected] = useState<StageKey>('original')
   const hasLines = page.lines.length > 0
 
@@ -49,7 +50,7 @@ export default function StagesPanel({ document, page, detectorId }: Props) {
     if (stage === 'boxes' && !hasLines) {
       return null
     }
-    return stageImageUrl(document.id, page.id, stage, detectorId, page.revision)
+    return stageImageUrl(document.id, page.id, stage, detectorId, photometric, page.revision)
   }
 
   const images: Record<Stage, StageImage> = {

@@ -35,6 +35,8 @@ export default function App() {
   const [loadingModelIds, setLoadingModelIds] = useState<string[]>([])
   // Correction after OCR: on unless the user switched it off (remembered in the browser).
   const [postprocess, setPostprocess] = useState<boolean>(localStorage.getItem('linia.postprocess') !== '0')
+  // The team's image preprocessing for the detector: on unless the user switched it off.
+  const [photometric, setPhotometric] = useState<boolean>(localStorage.getItem('linia.photometric') !== '0')
 
   const documents = useDocuments()
   const document = useDocument(documentId).data
@@ -84,6 +86,10 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('linia.postprocess', postprocess ? '1' : '0')
   }, [postprocess])
+
+  useEffect(() => {
+    localStorage.setItem('linia.photometric', photometric ? '1' : '0')
+  }, [photometric])
 
   useEffect(() => {
     const root = window.document.documentElement
@@ -183,6 +189,7 @@ export default function App() {
     const request: JobRequest = { action: action, detector_id: detectorId, ocr_id: ocrId, page_ids: pageIds }
     // only when the corrector answers; otherwise every job would end with a "not available" note
     request.postprocess = postprocess && corrector !== undefined && corrector.available
+    request.photometric = photometric
 
     // Reading text again could overwrite the user's corrections: ask what to do with them.
     if (action === 'recognize') {
@@ -252,7 +259,8 @@ export default function App() {
       <TopBar document={document} job={job} view={view} dark={dark}
               onView={setView} onToggleDark={() => setDark(!dark)}>
         <ModelPicker kind="detector" models={modelList} selectedId={detectorId}
-                     loadingIds={loadingModelIds} onSelect={setDetectorId} onLoad={load} />
+                     loadingIds={loadingModelIds} onSelect={setDetectorId} onLoad={load}
+                     photometric={photometric} onTogglePhotometric={() => setPhotometric(!photometric)} />
         <ModelPicker kind="ocr" models={modelList} selectedId={ocrId}
                      loadingIds={loadingModelIds} onSelect={setOcrId} onLoad={load}
                      corrector={corrector} postprocess={postprocess}
@@ -273,7 +281,8 @@ export default function App() {
           </div>
         )}
         {document !== undefined && page !== undefined && view !== 'text' && (
-          <ScanView document={document} page={page} detectorId={detectorId} hoveredLineId={hoveredLineId}
+          <ScanView document={document} page={page} detectorId={detectorId} photometric={photometric}
+                    hoveredLineId={hoveredLineId}
                     canUndo={saving.canUndo(page.id)} canRedo={saving.canRedo(page.id)}
                     onHoverLine={setHoveredLineId} onChangeLines={saving.save}
                     onUndo={() => saving.undo(page!.id)} onRedo={() => saving.redo(page!.id)} />

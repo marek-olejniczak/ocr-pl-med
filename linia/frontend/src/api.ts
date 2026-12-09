@@ -130,11 +130,12 @@ export function pageImageUrl(documentId: string, pageId: string): string {
 
 // `revision` makes the URL change when the page changes (see lineCropUrl).
 export function stageImageUrl(documentId: string, pageId: string, stage: Stage,
-                              detectorId: string | null, revision: number): string {
+                              detectorId: string | null, photometric: boolean, revision: number): string {
   const params = new URLSearchParams()
   params.set('v', String(revision))
   if (stage === 'detector_input' && detectorId !== null) {
     params.set('detector_id', detectorId)
+    params.set('photometric', String(photometric))
   }
   return `${pageUrl(documentId, pageId)}/stages/${stage}?${params.toString()}`
 }

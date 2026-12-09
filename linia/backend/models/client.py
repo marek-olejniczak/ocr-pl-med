@@ -85,6 +85,8 @@ class ModelClient:
             "id": profile["id"], "name": profile["name"], "kind": profile["kind"], "url": profile["url"],
             "status": state, "message": message,
             "remote": self.is_remote(profile),
+            # the detector gets the team's preprocessing (the user can switch it off)
+            "photometric": bool(profile.get("photometric")),
         }
 
     def statuses(self) -> List[dict]:
@@ -98,13 +100,14 @@ class ModelClient:
         self._ensure_loaded(self._get(model_id))
         return self.status(model_id)
 
-    def detect(self, model_id: str, image: Image.Image) -> List[dict]:
-        """Line boxes on the page: [{"bbox": [x, y, w, h], "score": float}], in the service's order."""
+    def detect(self, model_id: str, image: Image.Image, photometric: bool = True) -> List[dict]:
+        """Line boxes on the page: [{"bbox": [x, y, w, h], "score": float}], in the service's order.
+        photometric=False skips the preprocessing even if the model's profile asks for it."""
         profile = self.profile(model_id, "detector")
         self._ensure_loaded(profile)
         with self._marking_errors(model_id):
             source = image
-            if profile.get("photometric"):
+            if profile.get("photometric") and photometric:
                 from ..imaging.preprocess import photometric
                 source = photometric(image)
             result = self._call(profile, "POST", "/detect", json={

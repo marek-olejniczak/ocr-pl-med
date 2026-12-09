@@ -36,3 +36,4 @@ class JobRequest(BaseModel):
     replace_existing: bool = False
     allow_remote: bool = False  # the user confirmed sending images to a remote model
     postprocess: bool = False  # correct the OCR text with the post-OCR corrector
+    photometric: bool = True  # False: the detector gets the plain page, without the team's preprocessing

@@ -18,6 +18,7 @@ type Props = {
   document: LiniaDocument
   page: Page
   detectorId: string | null
+  photometric: boolean
   hoveredLineId: string | null
   canUndo: boolean
   canRedo: boolean
@@ -78,7 +79,8 @@ export default function ScanView(props: Props) {
 
   return (
     <section className="scan-column" ref={columnWidth.ref}>
-      {showStages && <StagesPanel document={props.document} page={page} detectorId={props.detectorId} />}
+      {showStages && <StagesPanel document={props.document} page={page} detectorId={props.detectorId}
+                                   photometric={props.photometric} />}
       <div className="scan-scroller" hidden={showStages}>
         {scale > 0 && (
           <PageCanvas imageUrl={pageImageUrl(props.document.id, page.id)} page={page} scale={scale}

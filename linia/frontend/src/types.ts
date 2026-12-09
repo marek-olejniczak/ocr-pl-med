@@ -47,6 +47,7 @@ export type Model = {
   status: ModelStatus
   message: string
   remote: boolean // the service runs on another machine
+  photometric: boolean // a detector that gets the team's image preprocessing
 }
 
 export type JobAction = 'detect' | 'recognize' | 'pipeline' | 'auto'
@@ -73,6 +74,7 @@ export type JobRequest = {
   replace_existing?: boolean
   allow_remote?: boolean
   postprocess?: boolean // correct the OCR text with the post-OCR corrector
+  photometric?: boolean // false: the detector gets the plain page
 }
 
 export type CorrectorStatus = {

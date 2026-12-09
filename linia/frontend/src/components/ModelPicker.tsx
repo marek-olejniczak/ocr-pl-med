@@ -24,6 +24,9 @@ type Props = {
   corrector?: CorrectorStatus
   postprocess?: boolean
   onTogglePostprocess?: () => void
+  // only for detectors: the switch for the team's image preprocessing
+  photometric?: boolean
+  onTogglePhotometric?: () => void
 }
 
 export default function ModelPicker(props: Props) {
@@ -58,6 +61,7 @@ export default function ModelPicker(props: Props) {
         <span className={'status-dot ' + status} />
         <small>{label}</small>{name}
         {props.postprocess && props.corrector?.available && <small>+ korekta</small>}
+        {selected?.photometric && props.photometric === false && <small>bez przeróbki</small>}
       </button>
       {menu.open && (
         <div className="menu glass">
@@ -86,6 +90,18 @@ export default function ModelPicker(props: Props) {
               </div>
             )
           })}
+          {props.onTogglePhotometric !== undefined && selected?.photometric && (
+            <>
+              <div className="menu-separator" />
+              <label className="menu-item">
+                <input type="checkbox" checked={props.photometric === true} onChange={props.onTogglePhotometric} />
+                <span className="grow">
+                  Przeróbka obrazu
+                  <small>przygotowanie zespołu: usuwa kratkę, zostawia samo pismo (czarno-białe); wyłączone: zwykły skan</small>
+                </span>
+              </label>
+            </>
+          )}
           {props.corrector !== undefined && (
             <>
               <div className="menu-separator" />

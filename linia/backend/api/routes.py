@@ -157,7 +157,7 @@ def stage_crops(request: Request, document_id: str, page_id: str) -> list:
 @router.get("/documents/{document_id}/pages/{page_id}/stages/{stage}")
 async def stage_image(request: Request, document_id: str, page_id: str,
                       stage: Literal["original", "prepared", "detector_input", "boxes"],
-                      detector_id: Optional[str] = None) -> Response:
+                      detector_id: Optional[str] = None, photometric: bool = True) -> Response:
     document, page = _load_page(request, document_id, page_id)
     data_dir = request.app.state.settings.data_dir
 
@@ -173,7 +173,8 @@ async def stage_image(request: Request, document_id: str, page_id: str,
         if detector_id is None:
             raise HTTPException(422, "Wybierz detektor, którego wejście chcesz zobaczyć.")
         profile = request.app.state.models.profile(detector_id, "detector")
-        image = await run_in_threadpool(stages.detector_input_image, data_dir, document, page, profile)
+        image = await run_in_threadpool(stages.detector_input_image, data_dir, document, page, profile,
+                                        photometric)
     return _png(image)
 
 
