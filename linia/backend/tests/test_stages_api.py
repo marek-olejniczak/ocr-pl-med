@@ -63,7 +63,7 @@ def test_detector_input_with_ocr_model_id_is_rejected(client):
 
     response = client.get(f"{page_url}/stages/detector_input?detector_id=ocr")
 
-    assert response.status_code in (404, 422)
+    assert response.status_code == 422
 
 
 def test_unknown_stage_is_422(client):

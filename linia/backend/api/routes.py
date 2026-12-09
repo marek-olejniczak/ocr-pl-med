@@ -145,7 +145,7 @@ def _png(image: Image.Image) -> Response:
 # Declared before stages/{stage}, so that "crops" is not read as a stage name.
 @router.get("/documents/{document_id}/pages/{page_id}/stages/crops")
 def stage_crops(request: Request, document_id: str, page_id: str) -> list:
-    document, page = _load_page(request, document_id, page_id)
+    document, page = _load_page(request, document_id, page_id)  # also answers 404 for unknown ids
     return stages.crop_list(page)
 
 
@@ -156,24 +156,19 @@ async def stage_image(request: Request, document_id: str, page_id: str,
     document, page = _load_page(request, document_id, page_id)
     data_dir = request.app.state.settings.data_dir
 
+    # Rendering and preprocessing take time, so they run in a worker thread
+    # (run_in_threadpool) and the server can answer other requests meanwhile.
     if stage == "original":
-        build = stages.original_image
-        arguments = (data_dir, document, page)
+        image = await run_in_threadpool(stages.original_image, data_dir, document, page)
     elif stage == "prepared":
-        build = stages.prepared_image
-        arguments = (data_dir, document, page)
+        image = await run_in_threadpool(stages.prepared_image, data_dir, document, page)
     elif stage == "boxes":
-        build = stages.boxes_image
-        arguments = (data_dir, document, page)
+        image = await run_in_threadpool(stages.boxes_image, data_dir, document, page)
     else:
         if detector_id is None:
             raise HTTPException(422, "Wybierz detektor, którego wejście chcesz zobaczyć.")
         profile = request.app.state.models.profile(detector_id, "detector")
-        build = stages.detector_input_image
-        arguments = (data_dir, document, page, profile)
-
-    # Rendering and preprocessing take time; keep them off the event loop.
-    image = await run_in_threadpool(build, *arguments)
+        image = await run_in_threadpool(stages.detector_input_image, data_dir, document, page, profile)
     return _png(image)
 
 

@@ -74,8 +74,11 @@ class JobRunner:
                 if not self._process(document_id, page, plan, update):
                     skipped.append(str(page["number"]))
                 update(completed=index + 1)
-            # a finished job uses `error` for a note about the pages it left alone
-            note = f"Pominięto strony zmienione w trakcie przetwarzania: {', '.join(skipped)}." if skipped else None
+            # A finished job uses `error` for a note about the pages it left alone.
+            note = None
+            if skipped:
+                page_list = ", ".join(skipped)
+                note = f"Pominięto strony zmienione w trakcie przetwarzania: {page_list}."
             update(status="done", stage="done", error=note)
         except NotFound:
             update(status="error", error="Dokument został usunięty.")
@@ -96,7 +99,9 @@ class JobRunner:
         image_path = page_image_path(self.data_dir, document_id, page["id"])
         if not image_path.exists():  # the document was deleted a moment ago
             raise NotFound("Dokument został usunięty.")
-        pdf_items = load_pdf_items(self.data_dir, document_id, page["id"]) if plan["action"] == "auto" else []
+        pdf_items = []
+        if plan["action"] == "auto":
+            pdf_items = load_pdf_items(self.data_dir, document_id, page["id"])
         lines = process_page(page, image_path, pdf_items, plan, self.models,
                              on_stage=lambda name: update(stage=name))
         try:

@@ -28,10 +28,13 @@ from ..imaging.preprocess import photometric
 from .documents import page_image_path
 
 BOX_COLOR = (220, 38, 38)  # red
+DELETED = "Dokument został usunięty."
 
 
 def original_image(data_dir: Path, document: dict, page: dict) -> Image.Image:
     original_path = Path(data_dir) / document["id"] / "original"
+    if not original_path.exists():  # the document was deleted a moment ago
+        raise NotFound(DELETED)
     content = original_path.read_bytes()
 
     if document["name"].lower().endswith(".pdf"):
@@ -45,6 +48,8 @@ def original_image(data_dir: Path, document: dict, page: dict) -> Image.Image:
 
 def prepared_image(data_dir: Path, document: dict, page: dict) -> Image.Image:
     path = page_image_path(data_dir, document["id"], page["id"])
+    if not path.exists():  # the document was deleted a moment ago
+        raise NotFound(DELETED)
     with Image.open(path) as source:
         return source.convert("RGB")
 

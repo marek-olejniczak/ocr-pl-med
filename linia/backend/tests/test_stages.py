@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import shutil
 
 import fitz
 import pytest
@@ -146,3 +147,14 @@ def test_crop_list_follows_reading_order(db, data_dir):
 
     assert [item["line_id"] for item in items] == [line["id"] for line in page["lines"]]
     assert [item["text"] for item in items] == ["linia 2", "linia 1"]
+
+
+def test_files_deleted_meanwhile_raise_not_found(db, data_dir):
+    """The document can be deleted between the database check and reading its files."""
+    document, page = import_file(db, data_dir, "notatki.png", png_bytes(200, 300))
+    shutil.rmtree(data_dir / document["id"])
+
+    with pytest.raises(NotFound):
+        prepared_image(data_dir, document, page)
+    with pytest.raises(NotFound):
+        original_image(data_dir, document, page)

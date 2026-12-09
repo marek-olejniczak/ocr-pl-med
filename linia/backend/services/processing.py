@@ -76,8 +76,10 @@ def process_page(page: dict, image_path: Path, pdf_items: List[dict], plan: dict
 
     if action in {"detect", "pipeline"}:
         on_stage("detecting")
-        lines = sort_reading_order([new_line(found["bbox"], score=found["score"], source="auto")
-                                    for found in models.detect(plan["detector_id"], image)])
+        lines = []
+        for found in models.detect(plan["detector_id"], image):
+            lines.append(new_line(found["bbox"], score=found["score"], source="auto"))
+        lines = sort_reading_order(lines)
     if action in {"recognize", "pipeline"}:
         on_stage("recognizing")
         _recognize(image, lines, plan, models)
