@@ -1,16 +1,116 @@
 % OWNER: Marek
 % SCOPE: Models grouped by architecture; short descriptions.
-% SRC: (paths or commits of the results described here)
+% SRC: benchmark/docker/, benchmark/modele/, benchmark/experiments.yaml
 
 \section{Zero-shot models}
 \label{sec:models-zero-shot-models}
-[TODO]
-\begin{itemize}
-  \item ready-made recognition models evaluated without any training on our data
-  \item classical OCR engines and recurrent models: Tesseract, EasyOCR,
-        PaddleOCR, Calamari, Kraken
-  \item transformer-based recognizers: TrOCR, PARSeq, Surya
-  \item vision-language models: RysOCR, GOT-OCR 2.0, Qwen2.5-VL, GLM-4V
-  \item for each model: architecture, language support, and expected input
-\end{itemize}
-% TODO(Marek): write this section.
+Before fine-tuning any model, we wanted to know what ready solutions can offer on our data.
+For this reason, we first evaluated a set of models in the zero-shot setting, that is, exactly as their authors published them, without any training on our data.
+The results of this comparison were also the basis for selecting the models for fine-tuning (Section~\ref{sec:models-fine-tuned-recognizers}).
+We chose models with publicly available weights which can be run locally, and we focused on those that were the most fitting for our domain and on popular ones.
+Running them locally also means that images of medical documents are not sent to any external service, which for our target use case is crucial.
+Support for Polish is rare, so it was not a strict condition.
+When there were no Polish weights, we used the default ones or those closest to our domain.
+Every model receives the same line crops and prepares them in its own way (Section~\ref{sec:eval-reproducibility-recognition}).
+
+We divide the models into three groups: classical engines and line recognizers, transformer-based recognizers, and vision-language models.
+Table~\ref{tab:zero-shot-models} summarizes them, and their results are presented in Section~\ref{sec:experiments-zero-shot-ocr}.
+
+% TODO: Kraken McCATMuS i PaddleOCR latin PP-OCRv5 brakuje w wynikach benchmarku.
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Zero-shot models used in our comparison. Parameter counts marked with $\approx$ are estimated from the size of the weight files. The last column states whether Polish letters are covered by the model alphabet or declared by its authors.}
+  \label{tab:zero-shot-models}
+  \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{28mm}>{\raggedright\arraybackslash}p{45mm}rl@{}}
+    \toprule
+    Model & Architecture & Weights & Parameters & Polish \\
+    \midrule
+    Tesseract & LSTM network & \path{pol} & --- & yes \\
+    EasyOCR & CRAFT detector, CRNN recognizer & \path{craft_mlt_25k}, \path{latin_g2} & $\approx$\,20.8\,M + 3.9\,M & yes \\
+    PaddleOCR & SVTR with CTC & \path{latin_PP-OCRv5_mobile_rec} & $\approx$\,2.0\,M & yes \\
+    Calamari & CNN and LSTM with CTC & \path{idiotikon}, five models & $\approx$\,5\,$\times$\,1.6\,M & partly \\
+    Kraken & CNN and LSTM with CTC & LECTAUREP & $\approx$\,4.0\,M & partly \\
+    Kraken & CNN and LSTM with CTC & McCATMuS & $\approx$\,4.0\,M & partly \\
+    \midrule
+    TrOCR & Transformer encoder and decoder & \path{microsoft/trocr-base-handwritten} & 333\,M & not trained \\
+    TrOCR & Transformer encoder and decoder & \path{PET3R12/trocr-base-polish-handwriting} & 334\,M & yes \\
+    PARSeq & Vision transformer with autoregressive decoder & docTR \path{parseq} & $\approx$\,23.9\,M & no \\
+    Surya & Multimodal transformer & \path{surya-ocr} 0.17.1 & 719\,M & yes \\
+    \midrule
+    GOT-OCR 2.0 & Vision-language model & \path{ucaslcl/GOT-OCR2_0} & 580\,M & not declared \\
+    RysOCR & PaddleOCR-VL with a LoRA adapter & \path{kacperwikiel/RysOCR} & 0.96\,B & yes \\
+    Qwen2.5-VL & Vision-language model & \path{Qwen2.5-VL-3B-Instruct} & 3.75\,B & not declared \\
+    GLM-4V & Vision-language model & \path{glm-4v-9b} & 13.9\,B & not declared \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Classical engines and line recognizers}
+Most models in this group follow the same scheme, in which convolutional layers extract features from the image, recurrent layers read them as a sequence, and the text is decoded with Connectionist Temporal Classification (CTC) (Section~\ref{sec:background-recognition-architectures}).
+
+Tesseract is an open-source OCR engine~\cite{smith2007}, which since version 4 recognizes text with LSTM networks.
+Its models are trained on synthetic lines of printed text rendered with thousands of fonts~\cite{tesseracttraining}, so handwriting is outside its domain.
+We used the Polish weights in the single-line mode, and it runs on a CPU.
+
+EasyOCR~\cite{easyocr} combines the CRAFT text detector~\cite{baek2019} with a CRNN recognizer~\cite{shi2017}.
+We used its model for Latin scripts with Polish and English enabled, which covers all Polish letters.
+The detector also runs on a line crop, so a line can be returned in several fragments, which we join with a space.
+
+PaddleOCR is a toolkit with separate detection and recognition modules~\cite{cui2025paddleocr}.
+We used only the recognition module, because our input is already a single line.
+It is a compact network based on SVTR~\cite{du2022} with CTC decoding, in the PP-OCRv5 version for Latin scripts, which includes Polish letters.
+
+Calamari is a line recognition engine which can combine several models by voting, and we used an ensemble of five~\cite{wick2020}.
+We chose the \path{idiotikon} model~\cite{calamarimodels}, which was created to digitize the \emph{Schweizerisches Idiotikon}, a dictionary of Swiss German.
+Its alphabet contains many diacritics, so its authors recommend it for many modern languages.
+However, it is a model for printed text, and its alphabet has neither \l{} nor \.{z}.
+
+Kraken is an OCR system developed for research in the humanities, where it is used mainly for historical documents~\cite{kiessling2019}.
+We tested two of its published models.
+The LECTAUREP model was trained on French administrative documents from the years 1742--1928~\cite{chague2022}, and we chose it as the closest one to our domain.
+McCATMuS covers printed, handwritten, and typewritten documents from the 16th to the 21st century in seven languages, but not in Polish~\cite{chague2024}.
+Neither of them has \l{} or \.{z} in its alphabet.
+
+\paragraph{Transformer-based recognizers}
+TrOCR is an encoder-decoder model in which both parts are transformers~\cite{li2023}.
+The image encoder is initialized from BEiT and the text decoder from RoBERTa, and the model is pre-trained on synthetic images of printed text.
+We used two variants of it.
+The first one is the base model by Microsoft, fine-tuned on the English IAM handwriting database~\cite{marti2002}.
+The second one is a Polish model published by a community user~\cite{pet3r12}, without any description of its training data.
+We used the Polish one both in the zero-shot setting and as the starting point for our fine-tuning.
+Both variants resize every line to a square of $384 \times 384$ pixels, which strongly compresses long lines.
+
+PARSeq is a model for scene text recognition, that is, for reading text in photographs~\cite{bautista2022}.
+It learns an internal language model by training on different permutations of the character order.
+We used the implementation and the weights from the docTR library~\cite{doctr}, with an input of $32 \times 128$ pixels.
+The alphabet of these weights is French, so it does not contain Polish letters.
+Moreover, the model returns at most 32 characters, while 31\% of the lines in testset v2 are longer than that.
+
+Surya is a set of document OCR tools developed by Datalab, which supports more than 90 languages~\cite{paruchuri2025}.
+We used only its recognition model in this part.
+It is a multimodal transformer, which consists of a vision encoder from the Qwen2.5-VL family and a decoder based on Qwen2 with 12 layers.
+It preserves the aspect ratio of the line, and its input is limited to the size of $1024 \times 256$ pixels.
+We pass the whole crop to it as a single bounding box, and we remove the HTML tags from its output (Section~\ref{sec:eval-reproducibility-recognition}).
+Its weights are published under a modified OpenRAIL-M license, which allows free use for research, and its code is under the GPL license.
+
+\paragraph{Vision-language models}
+Vision-language models (VLMs) are large models which take an image and a text as input and generate text.
+Most of them are controlled with a prompt, and they require much more memory and time than the models from the previous groups.
+
+GOT-OCR 2.0 is a general OCR model, which besides plain text can also read formulas and tables~\cite{wei2024}.
+We used its plain text mode, which does not need a prompt.
+Its authors state that it mainly supports English and Chinese.
+
+RysOCR~\cite{rysocr} adapts PaddleOCR-VL, a VLM with 0.9 billion parameters which supports 109 languages~\cite{cui2025paddleocrvl}, to Polish.
+It is a LoRA adapter of rank 16 (Section~\ref{sec:background-peft}).
+It was trained on 10\,000 synthetic images of printed Polish documents, and its author warns that handwriting may be recognized worse.
+It is the only VLM in our set prepared specifically for Polish.
+We used it with the prompt \texttt{OCR:}, which is given in its model card.
+
+Qwen2.5-VL is a multilingual model from the Qwen team~\cite{bai2025}.
+We used its smallest instruction-tuned variant, with 3 billion parameters, and the prompt \texttt{Transcribe the text.}
+
+GLM-4V-9B is built on a language model with 9 billion parameters, trained mainly on Chinese and English data~\cite{glm2024}.
+We gave it the same prompt as Qwen2.5-VL.
+% TODO: GLM-4V nie ma żadnego wyniku
