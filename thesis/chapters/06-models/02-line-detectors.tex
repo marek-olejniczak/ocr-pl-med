@@ -1,8 +1,154 @@
 % OWNER: Michał
 % SCOPE: YOLO, RT-DETR, Faster R-CNN, Kraken, Surya detection; training setup, preprocessing, HPO.
-% SRC: (paths or commits of the results described here)
+% SRC: line_benchmark/orchestrator/experiments.yaml, line_benchmark/hpo/run_hpo.py, line_benchmark/data_prep/preprocess_dataset.py
 
 \section{Line detectors}
 \label{sec:models-line-detectors}
 
-% TODO(Michał): write this section.
+\paragraph{Models.}
+We compared five detectors from three families of models.
+The first family consists of one-stage CNN detectors: YOLOv8n and YOLO11n, the smallest variants of YOLO models from the Ultralytics library.
+The second family contains a transformer-based detector, RT-DETR-L, which predicts boxes without non-maximum suppression (NMS).
+The third one is the two-stage Faster R-CNN with a ResNet-50 and FPN backbone from Detectron2.
+All four of them are general object detectors, so we treated text lines as a single class.
+% TODO(Michał): porównanie liczb parametrów z cytatami do docsów - tabelka?
+
+The remaining two models were designed specifically for documents.
+Kraken (the BLLA segmenter) finds the baseline of each text line and outlines the line as a polygon.
+In order for the common evaluator to evaluate all models equally, we took the smallest rectangle fully containing the drawn polygon.
+Kraken does not provide confidence per line, so every prediction was assigned a value of 1.0 (Section~\ref{sec:eval-detection-metrics}).
+Surya has its own text line detector, but the code for training it is not publicly accessible, so we used it only in the zero-shot setting.
+
+\paragraph{Kraken.}
+We evaluated Kraken twice: without and with fine-tuning.
+Training it on the whole dataset would have taken most of the available GPU time, so we fine-tuned it on a subset of 46 pages from each template, in total about 2 thousand pages from 43 distinct layouts.
+We decided that it is more important to cover all layouts than to have many variants of only a few of them.
+Kraken was trained for 10 epochs with a learning rate of 0.0002.
+Unlike the other models, it read the data in the PAGE XML format instead of COCO.
+
+\paragraph{Preprocessing.}
+In addition to raw pages, we also prepared a preprocessed variant.
+It used only operations on pixel values: contrast enhancement with CLAHE, grid removal, ink separation and binarization.
+% TODO(Michał): cytaty czemu, czemu akurat te do wyjaśnienia
+The geometry of the page did not change, so the same ground-truth boxes were valid for both variants.
+We compare the two variants in Section~\ref{sec:experiments-line-detection}.
+In short, the preprocessed variant did not improve any of the models and that is why, starting from the second benchmark run, we trained only on raw pages, and the preprocessed ones served only as a robustness test.
+
+\paragraph{Training conditions.}
+In order for the comparison to be fair, the most important training conditions had to be the same for all frameworks.
+All models started from weights pretrained on COCO and were fine-tuned on the same synthetic training set.
+Their settings are summarized in Table~\ref{tab:detector-training}.
+Surya does not appear there, because we evaluated it only without fine-tuning, and Kraken was trained with its own settings described above.
+These are the settings of the second benchmark run, which produced the final models.
+% TODO(Michał i Marek): Do potwierdzenia czy to final po e2e
+All runs, including the first one and the later attempts to improve on the second, are summarized in Section~\ref{sec:experiments-line-detection}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Training settings of the fine-tuned detectors.}
+  \label{tab:detector-training}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    & YOLOv8n, YOLO11n & RT-DETR-L & Faster R-CNN R50-FPN \\
+    \midrule
+    Framework & Ultralytics & Ultralytics & Detectron2 \\
+    Resolution (longer side) & 1024 px & 1024 px & 1024 px \\
+    Epochs & 20 & 40 & 20 \\
+    Physical batch & 16 & 8 & 8 \\
+    Effective batch & 64 & 64 & 64 \\
+    Optimizer & AdamW & AdamW & SGD \\
+    Initial learning rate & 0.0005 & 0.0005 & 0.016 \\
+    Weight decay & 0.0005 & 0.0005 & 0.0001 \\
+    Schedule & cosine & cosine & cosine \\
+    Warmup & 3 epochs & 3 epochs & 3 epochs \\
+    Mosaic & first 10 epochs & off & not used \\
+    Seed & 0 & 0 & not fixed \\
+    Evaluated checkpoint & best on validation & best on validation & last epoch \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Input resolution.}
+The longer side of every page was scaled to 1024 px.
+The thinnest text lines are about 22 px high on a page that is 2338 px high.
+If we were to use the common resolution of 640 px, only about 6 px of such a line would remain, while at 1024 px about 10 px are left.
+% TODO(Michał): cytacik do wrzucenia, czemu akurat 640 px to common
+Figure~\ref{fig:resolution} shows the difference.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/resolution.png}
+  \caption{The same fragment of a form at the original resolution (a), scaled to 1024 px (b) and to 640 px (c).}
+  \label{fig:resolution}
+\end{figure}
+
+\paragraph{Batch size.}
+The models have different memory requirements, so it was not possible to train them with the same physical batch on a 24 GB GPU.
+The YOLO models used 16 images per batch, which took about 11 GB of VRAM.
+With 32 images, the memory usage reached about 22.2 GB of VRAM.
+RT-DETR and Faster R-CNN used 8 images per batch.
+In order for the optimizer to see batches of the same size, we used gradient accumulation.
+
+\paragraph{Gradient accumulation.}
+This technique allows training with a large batch on a GPU with limited memory.
+% TODO(Michał): cytacik, przypisik
+A large batch is divided into $K$ smaller parts that fit in memory.
+For each part we compute the gradient, the gradients are then averaged, and the weights are updated only once, after all parts have been processed:
+\begin{equation}
+  g = \frac{1}{K} \sum_{k=1}^{K} g_k,
+  \label{eq:grad-accumulation}
+\end{equation}
+where $g_k$ is the gradient of the $k$-th part.
+We call the number of images used for one update the effective batch.
+In our case, we decided that the effective batch for each model should be equal to 64: $16 \times 4$ for the YOLO models and $8 \times 8$ for RT-DETR and Faster R-CNN.
+However, it should be noted that while the result of such an approach is close to training with a real batch of 64, it is not identical.
+In the Ultralytics models, batch normalization still computes its statistics only from the images of the physical batch, and the effective batch grows to 64 gradually during warmup.
+Ultralytics has gradient accumulation built in, while for Detectron2 we had to add it ourselves (Section~\ref{sec:eval-reproducibility}).
+
+\paragraph{Learning rate.}
+For YOLOv8n we chose the learning rate with a range test, which showed a usable interval from 0.0003 to 0.001.
+% TODO(Michał): cytat do metody wyboru LR
+We used the value of 0.0005 also for YOLO11n and RT-DETR, without a separate test.
+For Faster R-CNN, we started from 0.00025, a value commonly used for fine-tuning in Detectron2 with a batch of 2 images.
+% TODO(Michał): sprawdzić źródło 0.00025 (tutorial Detectron2?)
+After moving to a batch of 8, we raised it to 0.002.
+In the second benchmark run, gradient accumulation increased the effective batch from 8 to 64 images, so we scaled the learning rate linearly by the same factor of 8, which gave 0.016 (Section~\ref{sec:eval-reproducibility}).
+% TODO(Michał): cytat do metody skalowania
+The learning rates of the two optimizers cannot be compared directly.
+SGD usually needs a learning rate one or two orders of magnitude higher than AdamW, so 0.016 and 0.0005 do not mean that Faster R-CNN was trained more aggressively.
+All models used a 3-epoch warmup and a cosine schedule that ends at 1\% of the initial learning rate.
+
+\paragraph{Remaining differences.}
+Some settings could not or should not be the same for all models.
+RT-DETR was trained for 40 epochs, because in the first benchmark run with 20 epochs its best result appeared at the very end (in epoch 17 of 19).
+In the second run, its best epoch was 25.
+Mosaic was turned off for RT-DETR because of the problem described in Section~\ref{sec:eval-reproducibility}.
+Each framework kept the optimizer for which its pretrained weights and default recipes were tuned.
+Faster R-CNN was trained with SGD with momentum, the default optimizer of Detectron2, while the Ultralytics models used AdamW.
+We set AdamW explicitly, because the automatic optimizer choice in Ultralytics ignored the given learning rate (Section~\ref{sec:eval-reproducibility}).
+Both optimizers used the default weight decay of their framework, 0.0001 and 0.0005 respectively.
+The same value would not mean the same in both cases anyway, because AdamW applies weight decay separately from the gradient update.
+Switching Faster R-CNN to AdamW would require a separate search for its learning rate, so instead we aligned the settings that directly affect the comparison: resolution, effective batch, schedule and warmup.
+Faster R-CNN also used the default augmentations of Detectron2.
+Its seed was not fixed, and we evaluated its last checkpoint instead of the best one.
+These differences have to be kept in mind when comparing the results.
+
+\paragraph{Hyperparameter optimization.}
+We tuned the hyperparameters of YOLOv8n, RT-DETR-L and Faster R-CNN with the Optuna library.
+% TODO(Michał): cytat Optuna - sprawdzić
+YOLO11n was left out, because in the second benchmark run it was worse than YOLOv8n on every metric and also slower.
+The objective was mAP$_{50:95}$ on the validation set, and the confidence threshold was chosen separately after the tuning.
+The trials were selected by the TPE sampler, and weak trials were stopped early by the median pruner.
+Full training for every trial would have been too expensive, so each trial took 10 epochs on a subset of 100 pages from each template in the training set and 67 in the validation set.
+Every study also included one trial with the settings from the second benchmark run, so that we had a reference point on the same data.
+We ran 25 trials for YOLOv8n, 21 for RT-DETR-L and 20 for Faster R-CNN.
+
+The search space included:
+\begin{itemize}
+  \item for all models: the learning rate (on a logarithmic scale), the warmup length (from 0.5 to 3 epochs) and the weight decay;
+  \item for YOLOv8n and RT-DETR-L: the range of image scaling and horizontal flipping, and for YOLOv8n also the probability of mosaic;
+  \item for Faster R-CNN: the final learning rate (from 1\% of the initial value to a constant one) and the aspect ratios and sizes of the anchors.
+\end{itemize}
+The anchors were included, because text lines are very flat.
+The median ratio of their height to width is 0.131, while the default anchors have ratios of 0.5, 1 and 2.
+Although the best trials looked promising on the short runs, their settings did not improve the final models (Section~\ref{sec:experiments-line-detection}).

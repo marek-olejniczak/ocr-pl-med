@@ -4,13 +4,59 @@
 
 \section{Synthetic data for line detection}
 \label{sec:data-synthetic-detection-data}
-\begin{itemize}
-    \item generator that fills different types of documents with synthetic handwriting
-    \item form templates
-    \item field types (filled, to be filled, already filled by human)
-    \item medical content of the fields (medicine, ICD-10, etc.)
-    \item paper artifacts (stamps, highlighter, pen strokes)
-    \item scan profiles (colored, grey, photocopy)
-    \item size of generated dataset and its output format
-\end{itemize}
+% \begin{itemize}
+%     \item generator that fills different types of documents with synthetic handwriting
+%     \item form templates
+%     \item field types (filled, to be filled, already filled by human)
+%     \item medical content of the fields (medicine, ICD-10, etc.)
+%     \item paper artifacts (stamps, highlighter, pen strokes)
+%     \item scan profiles (colored, grey, photocopy)
+%     \item size of generated dataset and its output format
+% \end{itemize}
 % TODO(Tomasz): write this section.
+
+A line detector needs pages on which the position of every text line is known. 
+Marking the lines by hand on thousands of real documents would be impossible due to two main reasons - real medical documents were not available to us and it would take a huge amount of time. Instead, we built a generator that fills empty forms with synthetic handwriting and saves the position of every line it writes. An example of its output is shown in Figure~\ref{fig:form-example}.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures/form_example.jpg}
+    \caption{An empty form template (left), the same page filled by the generator (middle) and the saved boxes of text lines (right). Synthetic handwriting is marked with orange and printed with blue. The stamp and the pen strokes were added by the generator and have no boxes.}
+    \label{fig:form-example}
+\end{figure}
+
+\paragraph{Form templates.}
+To fill a form, the generator needs to know where the fields are and what should be written in them. Because of that, we manually labeled 61 pages: 13 pages of empty public forms and 48 pages of two anonymized patient cards. When doing so, we distinguished five different labels: printed text, a field for text, a field for a number, a field for text and number, and a field already filled in by hand. This gave us a total of 3458 boxes, most of them (2523) for printed lines.
+
+\paragraph{Filling the fields.}
+The generator goes through the labeled fields of a template and decides for each of them what to write. Text fields are filled with medical vocabulary (a diagnosis, a drug name, a dosage) in 70\% of cases and with personal data (a name, an address) in the rest.
+Number fields are filled with a date, a phone number or a PESEL number. Mixed fields are filled with an ICD-10 code or a dose. Although the content does not matter for line detection, we wanted to keep it realistic, as we planned to train the recognizer on the same pages later. In the end, the recognizer was trained on separate data (Section ~\ref{sec:data-synthetic-ocr-data} 
+
+We fill each template differently each time.
+Every page has its own share of fields elft empty, between 0 and 40\%. Text takes from 30\% to 100\% of the width of the field. A tall box can take up to three lines. A field made of separate cells gets one digit in each cell. 
+Each page of patient cards has two backgrounds: an empty one and one partly filled with real handwriting. On the second one the generator leaves the real handwriting untouched and writes only in the remaining fields.
+
+\paragraph{Variations of handwriting.}
+Every page should look as if it was written by one person. 
+The generator picks one of the 15 fonts (Section ~\ref{sec:data-handwriting-fonts}, black or blue ink, size from 26 to 40 pixels and keeps them for the whole page. If the text were to not fit, it is made smaller, but never bigger.
+
+To make the writing input as close to real handwriting as possible, we change it in several ways, shown in Figure~\ref{fig:form-variations}. All letters lean by the same angle, up to 2.5 degrees, and each of them is tilted and resized a little more independently. The writing line is not straight, it is climbing or falling by up to 4 pixels. The letters are made 5\% to 25\% wider and are set further apart. In 15\% of cases the last part of the text fades away, as if the pen was running dry. The whole text line itself is also moved up or down by up to 18\% of the available height, so it doesn't sit perfectly in the line. 
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures/form_variations.png}
+    \caption{Variations of the handwriting in the form generator. The font as it is (A), each letter tilted and resized on its own (B), an uneven writing line (C), wider letters and looser spacing (D), pen running dry (E). Rows (F) and (G) are cut out of generated pages: two lines in a tall field (F) and digits written into cells (G). All rows use font from collected handwriting.}
+    \label{fig:form-variations}
+\end{figure}
+
+\paragraph{Paper artifacts.}
+
+%% todo...
+
+\paragraph{Scan profiles.}
+
+%% todo...
+
+\paragraph{Dataset.}
+
+%% todo...

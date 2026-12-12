@@ -13,9 +13,9 @@
 \begin{itemize}
   \subsection{Why we need real data}
   \label{sec:data-why-real}
-  The goal of the entire system is to correctly recognize real handwritten text in Polish medical documents. Individual's handwritten text differs from person to person: people write with a different letter size, slop or even a speed. Each of them also connects letters in their own, different way. For this reason, the system needs to be evaluated on real handwritten data to obtain results that reflect its actual performance.
+  The goal of the entire system is to correctly recognize real handwritten text in Polish medical documents. Handwriting differs from person to person: people write with a different letter size, slant or even a speed. Each of them also connects letters in their own, different way. For this reason, the system needs to be evaluated on real handwritten data to obtain results that reflect its actual performance.
 
-  The problem with synthetic handwriting is simple: it only imitate the way real people write. It can reproduce different letter shapes and writing styles, but real handwriting is much less predictable as every person has their own habits, and even the same person does not write exactly the same way every time. Real documents also contain things that a generator does not produce, such as corrections, crossed-out words, arrows and notes written in the margin. This is why testing on real handwritten samples is essential.
+  The problem with synthetic handwriting is simple: it only imitates the way real people write. It can reproduce different letter shapes and writing styles, but real handwriting is much less predictable as every person has their own habits, and even the same person does not write exactly the same way every time. Real documents also contain things that a generator does not produce, such as corrections, crossed-out words, arrows and notes written in the margin. This is why testing on real handwritten samples is essential.
   \subsection{Sources}
   \label{sec:data-sources}
   Our data come in two kinds.
@@ -57,8 +57,9 @@ Text is often written at an angle, next to drawings and arrows, and most of the 
 As a result, a line of text is not a regular rectangle, and it is difficult to define its boundaries when selecting it.
 Lines of text are also close to each other, so a crop of one line often contains pieces of the neighboring lines. % TODO(Jakub): przykład
 We describe how we handled this during annotation in Section~\ref{sec:data-rules}. % TODO(Jakub): label
-  
-  \item \textbf{Annotation tool.} A web tool which we built for our needs. It imports images and multi-page PDFs, rotates pages, lets the user draw and resize boxes, edit transcriptions, undo, zoom etc. It saves page images, line crops and annotation files.  
+   \subsection{Annotation tool}
+
+  \paragraph{annotation tool} A web tool which we built for our needs. It imports images and multi-page PDFs, rotates pages, lets the user draw and resize boxes, edit transcriptions, undo, zoom etc. It saves page images, line crops and annotation files.  
 
   Aby z powyższych danych zrobić użytek musieliśmy je odpowiednio, ręcznie oznaczyć. Każda linijka takiego tekstu musiała wyjść spod ręki człowieka. Aby ułatwić sobie ten proces, stworzyliśmy nasz własny labeling tool.
   Od narzędzia oczekiwaliśmy kilku rzeczy.
@@ -66,13 +67,16 @@ We describe how we handled this during annotation in Section~\ref{sec:data-rules
   - Musi pozwalać szybko zaznaczać każdą linię prostokątem i pozwalać wpisać jej tekst.
   - Musi działać lokalnie, bez wysyłania stron do zewnętrznych usług.
   - Musi zapisywać dane w formie, z której od razu można korzystać przy uczeniu i ocenie modeli: tabeli CSV z transkrypcjami i współrzędnymi prostokątów oraz osobnych obrazów z wyciętymi liniami.
-  
 
+  Stworzyliśmy więc narzędzie które posiada wszystkie te cechy.
+  \paragraph{Budowa.} Narzędzie jest lokalną (tzn. działa tylko na komputerze lokalnym) aplikacją internetową napisaną w Pythonie (framework Flask). Część 
 
 
 
   
   \item \textbf{Annotation rules.} One box per physical. The transcription copies the visible text and does not correct it. Unreadable text follows a fixed rule.
+
+  Zasady annotacji były proste, jednak musiały być surowo przestrzegane dla spójności danych 
   \item \textbf{Model assistance.} The tool can propose boxes and text, which the annotator edits or approves. We used variety of models, mostly focusing on team's models.
   \item \textbf{Provenance field.} Every line has a \texttt{source} value: \texttt{manual}, \texttt{auto}, \texttt{verified} or \texttt{corrected}.
   \item \textbf{Versioning.} The dataset is stored with DVC on DagsHub, and credentials are not kept in the repository. We explain how data were moved from Git to DVC and published.
