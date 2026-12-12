@@ -36,9 +36,9 @@ Table~\ref{tab:zero-shot-models} summarizes them, and their results are presente
     TrOCR & Transformer encoder and decoder & \path{microsoft/trocr-base-handwritten} & 333\,M & not trained \\
     TrOCR & Transformer encoder and decoder & \path{PET3R12/trocr-base-polish-handwriting} & 334\,M & yes \\
     PARSeq & Vision transformer with autoregressive decoder & docTR \path{parseq} & $\approx$\,23.9\,M & no \\
-    Surya & Multimodal transformer & \path{surya-ocr} 0.17.1 & 719\,M & yes \\
     \midrule
     GOT-OCR 2.0 & Vision-language model & \path{ucaslcl/GOT-OCR2_0} & 580\,M & not declared \\
+    Surya & Vision-language model for OCR & \path{surya-ocr} 0.17.1 & 719\,M & yes \\
     RysOCR & PaddleOCR-VL with a LoRA adapter & \path{kacperwikiel/RysOCR} & 0.96\,B & yes \\
     Qwen2.5-VL & Vision-language model & \path{Qwen2.5-VL-3B-Instruct} & 3.75\,B & not declared \\
     GLM-4V & Vision-language model & \path{glm-4v-9b} & 13.9\,B & not declared \\
@@ -87,13 +87,6 @@ We used the implementation and the weights from the docTR library~\cite{doctr}, 
 The alphabet of these weights is French, so it does not contain Polish letters.
 Moreover, the model returns at most 32 characters, while 31\% of the lines in testset v2 are longer than that.
 
-Surya is a set of document OCR tools developed by Datalab, which supports more than 90 languages~\cite{paruchuri2025}.
-We used only its recognition model in this part.
-It is a multimodal transformer, which consists of a vision encoder from the Qwen2.5-VL family and a decoder based on Qwen2 with 12 layers.
-It preserves the aspect ratio of the line, and its input is limited to the size of $1024 \times 256$ pixels.
-We pass the whole crop to it as a single bounding box, and we remove the HTML tags from its output (Section~\ref{sec:eval-reproducibility-recognition}).
-Its weights are published under a modified OpenRAIL-M license, which allows free use for research, and its code is under the GPL license.
-
 \paragraph{Vision-language models}
 Vision-language models (VLMs) are large models which take an image and a text as input and generate text.
 Most of them are controlled with a prompt, and they require much more memory and time than the models from the previous groups.
@@ -101,6 +94,14 @@ Most of them are controlled with a prompt, and they require much more memory and
 GOT-OCR 2.0 is a general OCR model, which besides plain text can also read formulas and tables~\cite{wei2024}.
 We used its plain text mode, which does not need a prompt.
 Its authors state that it mainly supports English and Chinese.
+
+Surya is a set of document OCR tools developed by Datalab, which supports more than 90 languages~\cite{paruchuri2025}.
+We used only its recognition model in this part.
+It is a compact VLM trained for OCR, in which a vision encoder from the Qwen2.5-VL family turns the line image into tokens, and a decoder based on Qwen2 with 12 layers generates the text (Section~\ref{sec:background-recognition-architectures}).
+Instead of a text prompt, the task is selected with a special token.
+It preserves the aspect ratio of the line and downscales only images larger than $1024 \times 512$ pixels in total area.
+We pass the whole crop to it as a single bounding box, and we remove the HTML tags from its output (Section~\ref{sec:eval-reproducibility-recognition}).
+Its weights are published under a modified OpenRAIL-M license, which allows free use for research, and its code is under the GPL license.
 
 RysOCR~\cite{rysocr} adapts PaddleOCR-VL, a VLM with 0.9 billion parameters which supports 109 languages~\cite{cui2025paddleocrvl}, to Polish.
 It is a LoRA adapter of rank 16 (Section~\ref{sec:background-peft}).
