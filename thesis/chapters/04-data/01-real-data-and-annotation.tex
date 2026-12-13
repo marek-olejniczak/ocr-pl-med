@@ -10,26 +10,28 @@
 % TODO(Jakub): write this section. jedziesz jakub wierze w ciebie
 [TODO - Jakub]
 
-\begin{itemize}
-  \subsection{Why we need real data}
-  \label{sec:data-why-real}
-  The goal of the entire system is to correctly recognize real handwritten text in Polish medical documents. Handwriting differs from person to person: people write with a different letter size, slant or even a speed. Each of them also connects letters in their own, different way. For this reason, the system needs to be evaluated on real handwritten data to obtain results that reflect its actual performance.
+\subsection{Why we need real data}
+\label{sec:data-why-real}
 
-  The problem with synthetic handwriting is simple: it only imitates the way real people write. It can reproduce different letter shapes and writing styles, but real handwriting is much less predictable as every person has their own habits, and even the same person does not write exactly the same way every time. Real documents also contain things that a generator does not produce, such as corrections, crossed-out words, arrows and notes written in the margin. This is why testing on real handwritten samples is essential.
-  \subsection{Sources}
-  \label{sec:data-sources}
-  Our data come in two kinds.
+The goal of the entire system is to correctly recognize real handwritten text in Polish medical documents. Handwriting differs from person to person: people write with a different letter size, slant or even speed. Each of them also connects letters in their own, different way. For this reason, the system needs to be evaluated on real handwritten data to obtain results that reflect its actual performance.
 
-  \paragraph{Anatomy notes.}
-  The first kind are handwritten notes from anatomy classes, written by medical students.
-  A small part of them was written on paper and scanned, but most were written on a tablet.
-  We collected the notes from 5 people, with their consent.
+The problem with synthetic handwriting is simple: it only imitates the way real people write. It can reproduce different letter shapes and writing styles, but real handwriting is much less predictable, as every person has their own habits, and even the same person does not write exactly the same way every time. Real documents also contain things that a generator does not produce, such as corrections, crossed-out words, arrows and notes written in the margin. This is why testing on real handwritten samples is essential.
 
-  \paragraph{Patient cards.}
-  The second kind are anonymized patient cards.
-  These are printed and scanned forms, filled in by hand with data about the patient.
+\subsection{Sources}
+\label{sec:data-sources}
 
- \subsection{Why the data are hard}
+Our data come in two kinds.
+
+\paragraph{Anatomy notes.}
+The first kind are handwritten notes from anatomy classes, written by medical students.
+A small part of them was written on paper and scanned, but most were written on a tablet.
+We collected the notes from 5 people, with their consent.
+
+\paragraph{Patient cards.}
+The second kind are anonymized patient cards.
+These are printed and scanned forms, filled in by hand with data about the patient.
+
+\subsection{Why the data are hard}
 \label{sec:data-hard}
 
 Our data are difficult for several reasons.
@@ -56,29 +58,120 @@ The layout of the pages is never the same.
 Text is often written at an angle, next to drawings and arrows, and most of the time it cannot be split into even lines.
 As a result, a line of text is not a regular rectangle, and it is difficult to define its boundaries when selecting it.
 Lines of text are also close to each other, so a crop of one line often contains pieces of the neighboring lines. % TODO(Jakub): przykład
-We describe how we handled this during annotation in Section~\ref{sec:data-rules}. % TODO(Jakub): label
-   \subsection{Annotation tool}
+We describe how we handled this during annotation in Section~\ref{sec:data-rules}.
 
-  \paragraph{annotation tool} A web tool which we built for our needs. It imports images and multi-page PDFs, rotates pages, lets the user draw and resize boxes, edit transcriptions, undo, zoom etc. It saves page images, line crops and annotation files.  
+\subsection{Labeling tool}
+\label{sec:annotation-tool}
 
-  Aby z powyższych danych zrobić użytek musieliśmy je odpowiednio, ręcznie oznaczyć. Każda linijka takiego tekstu musiała wyjść spod ręki człowieka. Aby ułatwić sobie ten proces, stworzyliśmy nasz własny labeling tool.
-  Od narzędzia oczekiwaliśmy kilku rzeczy.
-  - Musi przyjmować skany i fotografie, także z wielostronnicowych plików PDF.
-  - Musi pozwalać szybko zaznaczać każdą linię prostokątem i pozwalać wpisać jej tekst.
-  - Musi działać lokalnie, bez wysyłania stron do zewnętrznych usług.
-  - Musi zapisywać dane w formie, z której od razu można korzystać przy uczeniu i ocenie modeli: tabeli CSV z transkrypcjami i współrzędnymi prostokątów oraz osobnych obrazów z wyciętymi liniami.
-
-  Stworzyliśmy więc narzędzie które posiada wszystkie te cechy.
-  \paragraph{Budowa.} Narzędzie jest lokalną (tzn. działa tylko na komputerze lokalnym) aplikacją internetową napisaną w Pythonie (framework Flask). Część 
-
-
-
-  
-  \item \textbf{Annotation rules.} One box per physical. The transcription copies the visible text and does not correct it. Unreadable text follows a fixed rule.
-
-  Zasady annotacji były proste, jednak musiały być surowo przestrzegane dla spójności danych 
-  \item \textbf{Model assistance.} The tool can propose boxes and text, which the annotator edits or approves. We used variety of models, mostly focusing on team's models.
-  \item \textbf{Provenance field.} Every line has a \texttt{source} value: \texttt{manual}, \texttt{auto}, \texttt{verified} or \texttt{corrected}.
-  \item \textbf{Versioning.} The dataset is stored with DVC on DagsHub, and credentials are not kept in the repository. We explain how data were moved from Git to DVC and published.
-  \item \textbf{Table of datasets.} For every dataset version: source, number of pages, number of lines, role (development or final test) and who uses it. Numbers come from the release manifests.
+In order to work with this data, we first had to label it manually. Each line of text had to be labeled and checked by a real human. To make this whole process easier, we decided to create our own labeling tool. There were a few things we wanted the tool to do:
+\begin{itemize}
+  \item It must support scanned documents and photographs, including multi-page PDF files.
+  \item It must allow users to quickly draw a bounding box around each line and enter its transcription.
+  \item It must run locally, without sending document pages to external services.
+  \item It must save the data in a format that can be used directly for model training and evaluation: a CSV file containing transcriptions and bounding box coordinates, along with separate images of the cropped lines.
 \end{itemize}
+As a result, we developed a tool with all of these capabilities.
+
+\paragraph{Architecture.}
+The tool is a local web application, so all processing takes place on the user's computer and no pages leave the machine. The backend is built with Python\footnote{\url{https://www.python.org}} and Flask\footnote{\url{https://flask.palletsprojects.com}}. It is responsible for file operations, such as loading images, extracting pages from PDF files, and saving annotations. It also takes care of loading and running the models. The frontend runs directly in the browser. The HTML Canvas\footnote{\url{https://html.spec.whatwg.org/multipage/canvas.html}} element allows users to view document pages and draw bounding boxes around individual lines.
+
+\paragraph{Document import.}
+The tool accepts both single image files (e.g.\ PNG and JPG) and PDF documents. It also supports uploading entire folders. The PDF files are automatically split into individual pages, each of which becomes a separate image to annotate (Figure~\ref{fig:labeler-import}). If the page has the wrong orientation, it can be rotated $90^{\circ}$ in either direction. Because the selected rotation is stored, once the page is saved, the same orientation is applied each time the file is uploaded.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\linewidth]{figures/labeler_import.png}
+  \caption{The labeling tool after importing a seven-page PDF file with anatomy notes. Each page becomes a separate image, shown in the thumbnail strip on the left.}
+  \label{fig:labeler-import}
+\end{figure}
+
+\paragraph{Line annotation.}
+To select a line, the user drags the cursor across the page to draw a rectangle around it. Once the rectangle is selected, its size can be adjusted by dragging its corners or edges. The transcription is entered in a text bar at the bottom of the window. Each rectangle also displays its text above it. Thanks to this, both the line and its transcription can be seen at the same time, making it easier to compare them. The selected rectangle can be deleted and the last change can be reversed (Figure~\ref{fig:labeler-lines}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\linewidth]{figures/labeler_lines.png}
+  \caption{Line annotation in the labeling tool. Each rectangle is shown with its transcription. The selected line has resize handles, and its text is edited in the bar at the bottom. The list on the right shows all lines on the page.}
+  \label{fig:labeler-lines}
+\end{figure}
+
+\paragraph{Navigation and shortcuts.}
+For the user's convenience, the page image can be zoomed in, zoomed out and moved. The most common actions are also assigned keyboard shortcuts (Table~\ref{tab:labeler-shortcuts}).
+
+\begin{table}[H]
+  \centering
+  \caption{Keyboard shortcuts and mouse actions in the labeling tool.}
+  \label{tab:labeler-shortcuts}
+  \begin{tabular}{ll}
+    \hline
+    \textbf{Shortcut} & \textbf{Action} \\
+    \hline
+    \texttt{Ctrl+S} & save the page \\
+    \texttt{Ctrl+Z} & undo the last change \\
+    \texttt{R} / \texttt{Shift+R} & rotate the page by $90^{\circ}$ clockwise / counterclockwise \\
+    \texttt{A} & suggest rectangles and text (Section~\ref{sec:model-assistance}) \\
+    \texttt{Delete} & delete the selected rectangle \\
+    $\leftarrow$ / $\rightarrow$ & previous / next page \\
+    \texttt{+} / \texttt{-} & zoom in / zoom out \\
+    \texttt{0} & fit the page to the window \\
+    \texttt{Enter} / \texttt{Esc} & confirm / cancel the transcription \\
+    \hline
+    double click & open a line for correction \\
+    right click & delete the rectangle under the cursor \\
+    mouse wheel & zoom in / zoom out \\
+    \texttt{Ctrl} + drag, middle button & move the view \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\paragraph{Data storage.}
+After a page is saved, the tool creates three types of data: the page image, individual images of the cropped lines, and entries in a shared file, \texttt{annotations.csv}. Each row corresponds to a single line and contains:
+\begin{itemize}
+  \item the file name of the page,
+  \item the transcription,
+  \item the coordinates of the rectangle (\texttt{x\_min}, \texttt{y\_min}, \texttt{x\_max}, \texttt{y\_max}),
+  \item the file name of the line crop,
+  \item the origin of the label (the \texttt{source} field, Section~\ref{sec:provenance}).
+\end{itemize}
+Saving a page again updates its rows in the file without affecting the data associated with other pages. Thanks to that, there is no need to correct all pages at once. Changes can be made one page at a time.
+
+\subsection{Annotation rules}
+\label{sec:data-rules}
+
+The annotation rules were simple, but had to be followed carefully to keep the data consistent. One box per physical line. The transcription copies the visible text and does not correct it. Unreadable parts are marked separately.
+
+
+\subsection{Model assistance.}
+\label{sec:model-assistance}
+
+As we started annotating the documents, it became very clear that the process was quite slow. Every line had to be marked by hand, and its text has to be entered manually. This approach would require too much time to produce a dataset of the size we wanted to have. This made it necessary to find a more efficient way of working. To achieve that we extended our tool to generate suggestions automatically. The rules are simple: The model automatically detects lines of text and transcripts them. Then, the user checked them manually, line by line. They can approve each suggestion, edit it before accepting it, or reject it.
+
+\paragraph{Przebieg.}
+Propozycje uruchamia się przyciskiem \emph{Auto} lub klawiszem \texttt{A}. Najpierw detektor znajduje na stronie prostokąty linii, a następnie każda wycięta linia trafia do modelu rozpoznającego tekst. Przetwarzanie odbywa się w tle, a postęp jest widoczny na pasku, z którego można je w każdej chwili przerwać. Przycisk \emph{Auto wszystkie} uruchamia ten sam proces dla wszystkich wczytanych stron, a w tym czasie można oznaczać inne strony.
+
+\paragraph{Weryfikacja propozycji.}
+Propozycje modelu są rysowane przerywaną linią, dzięki czemu odróżniają się od etykiet sprawdzonych przez człowieka. Podwójne kliknięcie otwiera propozycję w pasku \emph{Weryfikacja}. Anotator może:
+\begin{itemize}
+  \item zatwierdzić tekst bez zmian,
+  \item poprawić tekst i zapisać poprawkę,
+  \item usunąć błędny prostokąt,
+  \item poprawić rozmiar prostokąta.
+\end{itemize}
+Po zmianie rozmiaru prostokąta model ponownie odczytuje jego zawartość, a wynik znów jest traktowany jako propozycja wymagająca zatwierdzenia. Narzędzie ma też przycisk zatwierdzający wszystkie pozostałe propozycje na stronie naraz. Przeznaczony jest on wyłącznie do użycia po obejrzeniu całej strony.
+
+\paragraph{Modele.}
+W pierwszej fazie prac korzystaliśmy z gotowych modeli: detektorów CRAFT i Surya oraz modelu TrOCR. Gdy zespół wytrenował własne modele, narzędzie przeszło na nie. Obecnie domyślnym detektorem jest model YOLO wytrenowany przez zespół (Sekcja~\ref{sec:detectors}), uruchamiany z progiem pewności 0{,}25, progiem NMS 0{,}45 i rozmiarem wejścia 512 pikseli, na obrazie po wstępnym przetworzeniu. Jeśli detektor jest niedostępny lub nie znajdzie żadnej linii, narzędzie po kolei próbuje następnych metod: Surya, CRAFT i prostej heurystyki morfologicznej.
+
+Do rozpoznawania tekstu można wybrać jeden z kilku modeli:
+\begin{itemize}
+  \item Surya z adapterem LoRA wytrenowanym przez zespół (Sekcja~\ref{sec:finetuned}); działa jako osobny proces we własnym środowisku Pythona, ponieważ wymaga innych wersji bibliotek niż reszta narzędzia,
+  \item model TrOCR dostrojony na naszych notatkach (Sekcja~\ref{sec:results-trocr}),
+  \item ogólny model wizyjno-językowy uruchamiany lokalnie przez Ollamę (\texttt{qwen3-vl:8b}); okazał się jednak zbyt wolny i często zwracał pustą odpowiedź, dlatego z niego zrezygnowaliśmy.
+\end{itemize}
+Detektor i model rozpoznający wybiera się zmiennymi środowiskowymi (\texttt{HTR\_DETECTOR}, \texttt{HTR\_BACKEND}). Dzięki temu modele można wymieniać bez zmian w kodzie narzędzia.
+
+\paragraph{Pochodzenie etykiet.}
+Każda linia ma zapisane, czy pochodzi od człowieka, czy od modelu, oraz czy propozycja została zatwierdzona bez zmian lub poprawiona. Opisujemy to w Sekcji~\ref{sec:provenance}.
+
+\paragraph{Ryzyko podpowiedzi.}
+Podpowiedzi przyspieszają pracę, ale niosą ryzyko: anotator może przyjąć błędną propozycję, zwłaszcza gdy wygląda wiarygodnie. Etykiety tworzone z pomocą modelu mogą się wtedy upodobnić do jego wyników, co zawyżyłoby późniejszą ocenę tego modelu. Dlatego propozycje są wyraźnie oznaczone do czasu sprawdzenia, a każdą linię przed zapisem oglądał człowiek. Ograniczenia tego podejścia omawiamy w Sekcji~\ref{sec:limitations-annotation}. Wyniki krótkiego testu podpowiedzi na trzech stronach przedstawiamy w Sekcji~\ref{sec:suggestions-case-study}.
