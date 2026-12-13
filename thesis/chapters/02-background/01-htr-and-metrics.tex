@@ -1,11 +1,41 @@
 % OWNER: All
-% SCOPE: The HTR task; CER, WER, exact match; line vs. page level.
-% SRC: (paths or commits of the results described here)
+% SCOPE: The HTR task; short history of OCR (printed and handwritten text, until line recognition);
+% SCOPE: CER and WER only briefly, details in 5.1.
 
 \textcolor{red}{Opis jak się rozpoznaje tekst będziecie musieli mieć już w intro ale tutaj warto by zacząć od jakiejś krótkiej historii OCR jak to się robiło kiedyś jakie były usprawnienia i jak to się robi dzisiaj. Możecie mieć osobno dla maszynopisu i osobno dla tekstu odręcznego.}
-\section{Handwritten text recognition and metrics}
+\section{Handwritten text recognition}
 \label{sec:background-htr-and-metrics}
-HTR vs OCR. Considered levels: word, line, document. Line in our case.
-Explanation of metrics used: CER, WER, NPM (ours), EMA
+Optical character recognition (OCR) is the conversion of an image of text into text that a computer can edit and search.
+Handwritten text recognition (HTR) is a special case of OCR, in which the shape of the letters depends on the writer, and even on the place in the same document.
+In online recognition, the trajectory of the pen is known, for example from a tablet, while in offline recognition only the image of the page is available~\cite{plamondon2000}.
+Our documents are scans, so we deal only with the second case.
+The recognized unit can be a single character, a word, a line, or a whole page.
+The larger the unit, the more context the model has, but the harder it is to prepare the data and to find where an error comes from.
+In this thesis, we recognize lines, which are first cropped by a detector (Section~\ref{sec:background-line-detection}), and we explain this choice in Section~\ref{sec:design-design-decisions}.
 
-% TODO(All): write this section.
+\paragraph{Printed text.}
+The first machines for reading printed text were built in the first half of the 20th century, and they compared the image of a character with stored templates~\cite{mori1992}.
+Such systems worked only for one typeface, often designed specially for this purpose, such as OCR-A.
+Later, instead of whole images, systems compared features of the character, such as the position of strokes, loops, and line ends, which made it possible to read many typefaces at once~\cite{mori1992}.
+An example of a system from this period is Tesseract, which was developed at HP between 1985 and 1994 and released as open source in 2005~\cite{smith2007}.
+Its newer versions recognize text with an LSTM network (Section~\ref{sec:models-zero-shot-models}).
+For clean, modern print, OCR errors are now so rare that the problem is considered practically solved.
+Old prints, damaged scans, and unusual typefaces remain difficult~\cite{neudecker2021}.
+
+\paragraph{Handwritten text.}
+The first applications of handwriting recognition were tasks with a small set of possible characters, such as digits in postal codes and amounts on bank cheques~\cite{plamondon2000}.
+LeCun et al.\ showed that a convolutional network trained on examples recognizes handwritten digits better than hand-designed features, and the MNIST dataset from this work became a common benchmark~\cite{lecun1998}.
+In cursive writing, however, the letters are connected.
+To split a word into letters, the letters have to be recognized first, and to recognize them, they have to be split first~\cite{sayre1973}.
+Already in 1973, Sayre described a program which recognized cursive words with the help of the probabilities of letter pairs and triples~\cite{sayre1973}.
+This problem was avoided by recognizing whole words or lines with hidden Markov models (HMMs), which align a sequence of image features with a sequence of letters without explicit segmentation~\cite{bunke2003}.
+Public datasets were created to compare such systems, and the most widely used of them is the English IAM database~\cite{marti2002}.
+Around 2009, HMMs were replaced by recurrent networks with CTC~\cite{graves2009}, and later by transformers and vision-language models, which we describe in Section~\ref{sec:background-recognition-architectures}.
+Today, HTR is used mainly for historical documents, for example on the Transkribus platform, which is used by archives and libraries~\cite{kahle2017}.
+The results on datasets such as IAM are already very good, but fast modern handwriting in languages other than English remains difficult, mainly because of the lack of data~\cite{memon2020, garrido2025}.
+Medical documents combine these difficulties, because the handwriting is fast and the vocabulary is specialized (Section~\ref{sec:intro-problem-statement}).
+
+\paragraph{Evaluation.}
+The quality of HTR is usually measured with the character error rate (CER) and the word error rate (WER), that is, the number of edits needed to turn the output of the model into the correct transcription, divided by the length of the text~\cite{levenshtein1966}.
+We give the exact definitions, the normalization, and the whole-line metrics that we use in Section~\ref{sec:eval-ocr-benchmark}.
+Results from different works are not always comparable, because they depend on the normalization and on the implementation of the metric~\cite{neudecker2021}.
