@@ -1,11 +1,86 @@
 % OWNER: Marek
-% SCOPE: CRNN/CTC, ViT encoder-decoder (TrOCR), PARSeq, Surya, vision-language models.
-% SCOPE: Short.
-% SRC: (paths or commits of the results described here)
+% SCOPE: CRNN/CTC, ViT encoder-decoder (TrOCR), Surya, vision-language models.
 
 \section{Recognition architectures}
 \label{sec:background-recognition-architectures}
-Different architectures of OCR models with examples.
-Briefly about only benchmarked ones, detailed description of used ones.
+A text line recognition model turns an image of variable width into a sequence of characters of variable length.
+It is not known in advance which part of the image corresponds to which letter.
+Unlike the methods described in Section~\ref{sec:background-htr-and-metrics}, modern models do not split the line into single characters, but read it as a whole.
+Most of them consist of an encoder, which turns the image into a sequence of feature vectors, and a decoder, which turns this sequence into text~\cite{baek2019wrong}.
+The encoder is a convolutional network or a vision transformer (ViT), which splits the image into small patches and treats them as consecutive tokens~\cite{dosovitskiy2021}.
+The model families differ mainly in the decoder, so we use it to organize this section.
 
-% TODO(Marek): write this section.
+\paragraph{Recurrent networks with CTC.}
+In the first family, a convolutional network extracts features from the image and a bidirectional LSTM reads them in both directions, so every position has information about its context.
+The text is decoded with Connectionist Temporal Classification (CTC)~\cite{graves2006}.
+For every column of features, CTC predicts a probability distribution over the characters of the alphabet and an additional blank symbol.
+The text is obtained by merging repeated characters and removing the blanks, and the loss function sums over all alignments which give the correct text.
+Graves et al.\ showed that this approach works well for handwriting~\cite{graves2009}.
+Puigcerver later showed that multidimensional recurrent layers can be replaced with convolutions and one-dimensional LSTM layers without loss of accuracy~\cite{puigcerver2017}.
+The same scheme, known as CRNN, became a standard in scene text recognition~\cite{shi2017}.
+Newer models of this family, such as SVTR, replace recurrence with blocks which mix features, but still decode with CTC~\cite{du2022}.
+Some works also question whether recurrence is needed at all in handwriting recognition~\cite{coquenet2019}.
+
+All positions are predicted at once, so decoding is fast, and the length of the output is limited only by the width of the image.
+However, CTC assumes that the characters at consecutive positions are predicted independently.
+For this reason, the model does not learn directly which sequences of letters are likely in a given language.
+Language knowledge has to be added from outside, for example with a dictionary or a language model during beam search (Section~\ref{sec:background-post-correction}).
+For the same reason, a CTC model does not replace an unknown word with a similar word from its training data, which matters for drug names and abbreviations.
+Most engines in our comparison belong to this family: Tesseract, EasyOCR, Calamari, Kraken, and PaddleOCR (Section~\ref{sec:models-zero-shot-models}).
+
+\paragraph{Encoder-decoder models with attention.}
+In the second family, an autoregressive decoder generates the text character by character, or token by token.
+Each output depends on the image and on the text generated so far.
+The attention mechanism lets the decoder focus on a different part of the image at every step~\cite{bahdanau2015}, which replaces the alignment used in CTC~\cite{michael2019}.
+Transformers replaced recurrence with self-attention~\cite{vaswani2017}, also in handwriting recognition, where Kang et al.\ recognized handwritten lines without any recurrent layers~\cite{kang2022}.
+TrOCR combines a vision encoder with a decoder initialized from the weights of a text language model~\cite{li2023}, so from the beginning it knows the language this model was trained on.
+
+The decoder learns which sequences of characters are likely, so it works as a built-in language model.
+This helps to read an unclear letter in a known word.
+However, the same mechanism may replace a rare drug name with a more frequent word, or turn Polish text into English.
+% TODO(Marek): odwołanie do naszej obserwacji TrOCR w 7.1
+Decoding cannot be parallelized, and an error at the beginning of the line affects the rest of the output.
+The decoder may also repeat a fragment or end the text too early.
+
+Models from scene text recognition, where the input is usually a short word in a photograph, combine both approaches.
+Some of them add a separate language model which refines the output of the visual part~\cite{fang2021}, and PARSeq learns the language context inside its decoder by training on different orders of the characters~\cite{bautista2022}.
+Such models are small and fast, but they expect short inputs of a fixed size (Section~\ref{sec:models-fine-tuned-recognizers}).
+
+\paragraph{Vision-language models.}
+Donut showed that a single model can read a whole document image and directly generate its text or structure, without separate steps of text detection and recognition~\cite{kim2022donut}.
+Vision-language models (VLMs) go one step further.
+Their vision encoder turns the image into a sequence of tokens, which are given to a language model together with the text of the prompt.
+The language model then generates the answer in the same way as for plain text.
+
+Among these models, there are compact models trained specifically for OCR, in which the task is selected with a special token or a fixed prompt, and large general models controlled with any prompt.
+Surya belongs to the first group~\cite{paruchuri2025}.
+Its vision encoder from the Qwen2.5-VL family turns the line image into tokens, which are passed together with a task token to a decoder based on Qwen2 with 12 layers.
+GOT-OCR 2.0 and PaddleOCR-VL have a similar structure~\cite{wei2024, cui2025paddleocrvl}.
+Thanks to training on large and varied data, these models handle many languages and the layout of whole pages.
+However, a VLM may generate fluent text which is not present in the image, and such an error is harder to notice than a distorted letter.
+Large general models also need much more memory and time than specialized recognition models.
+Crosilla et al.\ showed that large multimodal models read modern handwriting well, but they perform better in English than in other languages, and they are weak at correcting their own errors~\cite{crosilla2025}.
+In OCRBench, even the best models had difficulties with handwritten mathematical expressions~\cite{liu2024ocrbench}.
+
+\paragraph{Summary.}
+Table~\ref{tab:recognition-families} summarizes the families and assigns to them the models from our comparison (Section~\ref{sec:models-zero-shot-models}).
+The stronger the built-in language model, the better the model reads typical text, but the higher the risk that it changes rare words, such as drug names.
+For fine-tuning, we chose models from different families: PARSeq, TrOCR, and Surya (Section~\ref{sec:models-fine-tuned-recognizers}).
+The largest of them is adapted with LoRA (Section~\ref{sec:background-peft}).
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Families of text recognition models. The typical size is an indicative order of magnitude, not a strict range. The last column lists the models from our zero-shot comparison (Section~\ref{sec:models-zero-shot-models}).}
+  \label{tab:recognition-families}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{27mm}>{\raggedright\arraybackslash}p{27mm}>{\raggedright\arraybackslash}p{24mm}>{\raggedright\arraybackslash}p{23mm}>{\raggedright\arraybackslash}p{31mm}@{}}
+    \toprule
+    Family & Decoding & Language model & Typical size & Models in our comparison \\
+    \midrule
+    Recurrent networks with CTC & parallel, CTC & none (external) & millions to tens of millions & Tesseract, EasyOCR, PaddleOCR, Calamari, Kraken \\
+    Encoder-decoder with attention & autoregressive, cross-attention & implicit & tens to hundreds of millions & TrOCR, PARSeq \\
+    VLMs for OCR & autoregressive, image tokens as input & implicit, from the language model & hundreds of millions to a few billion & Surya, GOT-OCR 2.0, RysOCR \\
+    General VLMs & autoregressive, prompt & from the language model & billions & Qwen2.5-VL, GLM-4V \\
+    \bottomrule
+  \end{tabular}
+\end{table}
