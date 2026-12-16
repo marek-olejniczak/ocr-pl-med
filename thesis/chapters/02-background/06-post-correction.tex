@@ -12,7 +12,7 @@ Errors of the first type can be found with a dictionary alone, while errors of t
 
 \paragraph{Dictionaries and the noisy channel.}
 The simplest method replaces an unknown word with the closest word from a dictionary, according to the edit distance~\cite{levenshtein1966}.
-However, Polish has about 1.7 million word forms~\cite{piasecki2007}, so there are often many words at the same distance.
+However, a dictionary of Polish contains several million word forms~\cite{wolinski2012}, so there are often many words at the same distance.
 The noisy channel model assumes that the correct word $w$ was distorted into the observed word $s$, and it looks for the most probable word $\hat{w}$ in the dictionary $D$~\cite{kernighan1990}:
 \begin{equation}
   \hat{w} = \arg\max_{w \in D} P(s \mid w) \, P(w).

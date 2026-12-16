@@ -1,18 +1,52 @@
 % OWNER: Marek
-% SCOPE: Dictionaries and corpora: PoliMorf, NKJP, drug registry, medical lists.
-% SRC: (paths or commits of the results described here)
+% SCOPE: Dictionaries and word frequencies used by the corrector: PoliMorf, NKJP, anatomical terms.
+% SCOPE: How the corrector uses them is in 6.4, their effect on the results in 7.6.
+% SRC: branch postprocessing: package/src/ocr_postprocess/{resources,lexicon,lm}.py,
+% SRC: experiments/data/wikidata_ta.rq, results/final-v2/ablations/p2_coverage.csv
 
 \section{Linguistic resources}
 \label{sec:data-linguistic-resources}
-[TODO]
-\begin{itemize}
-  \item PoliMorf, a Polish inflectional dictionary, used to recognize known words
-        and to generate correction candidates
-  \item word frequencies from the National Corpus of Polish (NKJP) unigrams
-  \item a list of anatomical terms from Wikidata (English, Latin, Polish),
-        used only to protect valid terms from being changed
-  \item additional resources that we evaluated, such as the SJP dictionary and
-        the Register of Medicinal Products
-  \item versions and licenses of all resources
-\end{itemize}
-% TODO(Marek): write this section.
+The corrector described in Section~\ref{sec:models-post-processing} needs knowledge about the language.
+It has to know which words exist and which of them are frequent.
+For this purpose, we use three open resources, which are listed in Table~\ref{tab:linguistic-resources}.
+None of them is based on our labels, so they do not pass any information from the testset to the corrector.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Linguistic resources used by our corrector. The size is the number of different words after lowercasing and the filtering described in the text.}
+  \label{tab:linguistic-resources}
+  \begin{tabular}{@{}llrll@{}}
+    \toprule
+    Resource & Version & Size & Use & License \\
+    \midrule
+    PoliMorf & October 2026 & $\approx$\,5.3\,M & known words, candidates & BSD 2-clause \\
+    NKJP word list & balanced subcorpus & $\approx$\,1.4\,M & word frequencies & CC BY \\
+    Anatomical terms (Wikidata) & November 2026 & 4\,102 & protection of valid terms & CC0 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{General dictionary and word frequencies.}
+PoliMorf is an open morphological dictionary of Polish, created by merging two earlier dictionaries, SGJP and Morfologik~\cite{wolinski2012}.
+Polish words are inflected, so the dictionary has to contain all their forms, for example \textit{ko\'{s}\'{c}} (bone), \textit{ko\'{s}ci}, and \textit{ko\'{s}ci\k{a}}, and not only the base forms.
+We use the release from October 2026, which has about 5.3 million different word forms.
+A word found in the dictionary is treated as correct, and for unknown words we look there for correction candidates.
+PoliMorf does not say how frequent a word is.
+For this reason, we take word frequencies from the National Corpus of Polish (NKJP)~\cite{przepiorkowski2010}, more precisely from a published list for its balanced part of 300 million words~\cite{nkjpngrams}.
+We kept only the entries which consist of Polish letters, and this gave 1.4 million word forms.
+
+\paragraph{Anatomical terms.}
+The notes also contain Latin and English terms, such as \textit{femur} and \textit{muscle}, which are missing from a general dictionary of Polish.
+The authors of PoliMorf point out that medical texts require a separate dictionary of medical terms, and that such terms should not be added to the general dictionary~\cite{wolinski2012}.
+For this reason, we built an additional list from Wikidata~\cite{vrandecic2014}.
+We collected the English, Latin, and Polish names of all entries which have an identifier of \textit{Terminologia Anatomica}, the international standard of anatomical terminology.
+From these names, we kept 4\,102 words which have at least four letters and are not in PoliMorf.
+The list is used only for protection: the corrector does not change a word which is on the list, but it also never proposes such a word as a correction.
+The list does not contain all inflected forms or word frequencies, so it is not a good source of corrections.
+PoliMorf covers 93.2\% of the 12\,658 words in testset v2, and together with the list the coverage increases to 96.4\%.
+Among the remaining words, there are abbreviations (\textit{wewn.}, internal), less common anatomical adjectives (\textit{kr\k{e}tarzowy}, trochanteric), and words written with a mistake or without Polish letters (\textit{kosci} instead of \textit{ko\'{s}ci}).
+
+\paragraph{Other dictionaries.}
+We also tested the SJP dictionary (\path{sjp.pl}) as an addition to PoliMorf.
+It increased the coverage, but it did not improve the correction (Section~\ref{sec:experiments-post-processing-results}), so we do not use it.
