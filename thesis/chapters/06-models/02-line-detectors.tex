@@ -25,14 +25,25 @@ Training it on the whole dataset would have taken most of the available GPU time
 We decided that it is more important to cover all layouts than to have many variants of only a few of them.
 Kraken was trained for 10 epochs with a learning rate of 0.0002.
 Unlike the other models, it read the data in the PAGE XML format instead of COCO.
+% TODO(Michał): fine-tuning Krakena jeszcze nie puszczony (r2: wszystkie zadania kraken_ft padły, poprawki są). Odpalić po restarcie serwera (sterownik NVIDIA), potem sprawdzić ten akapit i dopisać wynik w 7.2.
 
 \paragraph{Preprocessing.}
 In addition to raw pages, we also prepared a preprocessed variant.
 It used only operations on pixel values: contrast enhancement with CLAHE, grid removal, ink separation and binarization.
 % TODO(Michał): cytaty czemu, czemu akurat te do wyjaśnienia
 The geometry of the page did not change, so the same ground-truth boxes were valid for both variants.
+Figure~\ref{fig:preprocessing} shows the same fragment of a synthetic page in both variants.
 We compare the two variants in Section~\ref{sec:experiments-line-detection}.
-In short, the preprocessed variant did not improve any of the models and that is why, starting from the second benchmark run, we trained only on raw pages, and the preprocessed ones served only as a robustness test.
+In short, the preprocessed variant did not improve any of the fine-tuned models.
+Only the zero-shot Kraken gained from it, and only slightly, by 1.4 points of $F_1$.
+That is why, starting from the second benchmark run, we trained only on raw pages, and the preprocessed ones served only as a robustness test.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/preprocessing.png}
+  \caption{The same fragment of a synthetic page before (a) and after (b) preprocessing.}
+  \label{fig:preprocessing}
+\end{figure}
 
 \paragraph{Training conditions.}
 In order for the comparison to be fair, the most important training conditions had to be the same for all frameworks.
@@ -107,13 +118,13 @@ Ultralytics has gradient accumulation built in, while for Detectron2 we had to a
 
 \paragraph{Learning rate.}
 For YOLOv8n we chose the learning rate with a range test, which showed a usable interval from 0.0003 to 0.001.
-% TODO(Michał): cytat do metody wyboru LR
+% TODO(Michał): cytat Smith 2017
 We used the value of 0.0005 also for YOLO11n and RT-DETR, without a separate test.
 For Faster R-CNN, we started from 0.00025, a value commonly used for fine-tuning in Detectron2 with a batch of 2 images.
-% TODO(Michał): sprawdzić źródło 0.00025 (tutorial Detectron2?)
+% TODO(Michał): sprawdzić źródło 0.00025 @ batch 2 (tutorial Detectron2?)
 After moving to a batch of 8, we raised it to 0.002.
 In the second benchmark run, gradient accumulation increased the effective batch from 8 to 64 images, so we scaled the learning rate linearly by the same factor of 8, which gave 0.016 (Section~\ref{sec:eval-reproducibility}).
-% TODO(Michał): cytat do metody skalowania
+% TODO(Michał): cytat Goyal 2017 (arXiv 1706.02677)
 The learning rates of the two optimizers cannot be compared directly.
 SGD usually needs a learning rate one or two orders of magnitude higher than AdamW, so 0.016 and 0.0005 do not mean that Faster R-CNN was trained more aggressively.
 All models used a 3-epoch warmup and a cosine schedule that ends at 1\% of the initial learning rate.

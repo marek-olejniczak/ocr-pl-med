@@ -1,8 +1,347 @@
 % OWNER: Michał
 % SCOPE: Model-family comparison, preprocessing ablation, HPO.
-% SRC: (paths or commits of the results described here)
+% SRC: praca/tabele/gen_7_2.py (tables generated from matrix_results*/, real_eval/*_v2_final/ and W&B val curves)
 
 \section{Line detection}
 \label{sec:experiments-line-detection}
 
-% TODO(Michał): write this section.
+\paragraph{Overview of the runs.}
+We trained the detectors in several runs, summarized in Table~\ref{tab:detection-runs}.
+The first run revealed several problems, which we fixed in the second one.
+The second run produced the final models of the benchmark, and the later runs were reactions to it.
+The hyperparameter optimization, together with retraining its best trials on the full data, checked whether its settings could be improved.
+The fine-tuning with handwritten pages, in turn, addressed its weakness on real handwritten notes.
+The settings of the second run are described in Section~\ref{sec:models-line-detectors}, and the problems found in the first run in Section~\ref{sec:eval-reproducibility}.
+All results in this section come from the common evaluator.
+Unless stated otherwise, they were measured at the confidence threshold of 0.25 and on raw pages.
+
+\begin{table}[H]
+  \centering
+  \caption{Overview of the line detection runs.}
+  \label{tab:detection-runs}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Run & What changed & Purpose \\
+    \midrule
+    First run & all models, raw and preprocessed pages & first comparison, preprocessing \\
+    \addlinespace
+    Second run & fixes from Section~\ref{sec:eval-reproducibility}, raw pages only & final models \\
+    \addlinespace
+    HPO and third run & Optuna on a subsample, best trials retrained & tuning of the settings \\
+    \addlinespace
+    Full-data check & YOLOv8n with 3 seeds and 5 learning rates & noise level \\
+    \addlinespace
+    Handwriting & fine-tuning with handwritten pages & real handwritten notes \\
+    % TODO(Michał): Kraken fine-tuning - dopisać wiersz po przebiegu
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Before comparing the numbers, it is worth knowing how large the noise is.
+The same model trained with different seeds differed by about 1 point of $F_1$ and about 1 point of mAP$_{50:95}$ (Table~\ref{tab:seed-lr}).
+We therefore treat smaller differences as noise in the whole section.
+
+\paragraph{Comparison of the models.}
+Table~\ref{tab:r2-synthetic} shows the results of the second run on the synthetic test set.
+The fine-tuned models were close to each other, and each of them was the best at something else.
+Faster R-CNN with the constant learning rate reached the highest $F_1$ (0.881) and split the fewest lines (4.9\%).
+The cosine version, which we kept because it was chosen on the validation set (Section~\ref{sec:eval-reproducibility}), was 2 points lower.
+RT-DETR-L had the highest mAP$_{50}$ and mAP$_{50:95}$ and missed only 1.1\% of the lines.
+At the same time, its $F_1$ was the lowest of the fine-tuned models (0.810), because it produced many duplicate boxes on the same line.
+We come back to this below.
+YOLOv8n and YOLO11n were within the noise of each other.
+YOLOv8n was, however, the fastest model, with 8~ms per page compared with 35~ms for RT-DETR-L and 44~ms for Faster R-CNN.
+
+\begin{table}[H]
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \caption{Results of the second benchmark run on the synthetic test set (2952 pages, raw pages, confidence threshold 0.25, no box merging). Values within 1 point of the best in each column are in bold; Faster R-CNN with the constant learning rate is shown for comparison only.}
+  \label{tab:r2-synthetic}
+  \begin{tabular}{@{}lccccccccc@{}}
+    \toprule
+    Model & P & R & $F_1$ & mAP$_{50}$ & mAP$_{50:95}$ & Split & Merged & Missed & ms/page \\
+    \midrule
+    YOLOv8n & 0.810 & \textbf{0.917} & \textbf{0.860} & 0.857 & 0.496 & 11.4\% & 3.5\% & \textbf{1.9\%} & \textbf{8} \\
+    YOLO11n & 0.793 & 0.913 & 0.849 & 0.850 & 0.495 & 11.9\% & 3.3\% & 2.2\% & 10 \\
+    RT-DETR-L & 0.721 & \textbf{0.925} & 0.810 & \textbf{0.885} & \textbf{0.538} & 16.4\% & \textbf{1.7\%} & \textbf{1.1\%} & 35 \\
+    Faster R-CNN (constant LR) & 0.863 & 0.900 & 0.881 & 0.859 & 0.479 & 4.9\% & 2.5\% & 2.9\% & 44 \\
+    Faster R-CNN (cosine) & \textbf{0.837} & 0.886 & \textbf{0.861} & 0.823 & 0.472 & 7.1\% & 3.9\% & 3.0\% & 44 \\
+    Kraken (zero-shot) & 0.720 & 0.737 & 0.729 & 0.530 & 0.219 & \textbf{6.0\%} & 18.6\% & 2.5\% & 7408 \\
+    Surya (zero-shot) & 0.603 & 0.663 & 0.632 & 0.557 & 0.147 & 10.8\% & 14.5\% & \textbf{1.4\%} & 208 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The two models used without fine-tuning were far behind.
+Kraken reached an $F_1$ of 0.729 and Surya 0.632.
+Kraken was also by far the slowest, with about 7.4~s per page.
+
+Table~\ref{tab:recall-types} breaks down the recall by line type.
+Printed lines and stamps were found almost always.
+Real handwriting, which was already present on the scanned templates, was the hardest for every model.
+Here the differences were much larger than in the overall numbers: YOLOv8n found 87.3\% of such lines, while Faster R-CNN only 72.6\%.
+% TODO(Michał): wiersz "Kraken (fine-tuned)" po przebiegu.
+
+\begin{table}[H]
+  \centering
+  \caption{Recall per line type on the synthetic test set (threshold 0.25, no merging). Values within 1 point of the best in each column are in bold.}
+  \label{tab:recall-types}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    Model & Printed & Filled-in (generated) & Handwritten (real) & Stamp \\
+    \midrule
+    YOLOv8n & \textbf{0.941} & 0.835 & \textbf{0.873} & \textbf{0.977} \\
+    YOLO11n & \textbf{0.938} & 0.838 & 0.826 & 0.959 \\
+    RT-DETR-L & \textbf{0.948} & \textbf{0.864} & 0.790 & 0.952 \\
+    Faster R-CNN (cosine) & 0.911 & 0.823 & 0.726 & 0.959 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Preprocessing.}
+Table~\ref{tab:r1-preprocessing} shows the preprocessing ablation from the first run.
+Each fine-tuned model was trained on raw or preprocessed pages and tested on both variants.
+The models trained on raw pages lost 1 to 3 points of $F_1$ on preprocessed pages.
+Training on preprocessed pages did not help either.
+Three of the four fine-tuned models were best when trained and tested on raw pages.
+Only Faster R-CNN trained on preprocessed pages scored higher, by 0.001, which is far within the noise.
+RT-DETR-L trained on preprocessed pages was clearly worse (0.799 compared with 0.839).
+Only the zero-shot Kraken gained from preprocessing, by 1.4 points.
+That is why from the second run on we trained only on raw pages (Section~\ref{sec:models-line-detectors}).
+
+\begin{table}[H]
+  \centering
+  \caption{$F_1$ in the first benchmark run for each combination of training and test variant (raw or preprocessed pages), synthetic test set. For each model, the values within 1 point of its best one are in bold.}
+  \label{tab:r1-preprocessing}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    Model & raw / raw & raw / prep & prep / raw & prep / prep \\
+    \midrule
+    YOLOv8n & \textbf{0.860} & 0.835 & \textbf{0.853} & \textbf{0.852} \\
+    YOLO11n & \textbf{0.862} & 0.831 & \textbf{0.857} & \textbf{0.860} \\
+    RT-DETR-L & \textbf{0.839} & 0.815 & 0.799 & 0.792 \\
+    Faster R-CNN & \textbf{0.863} & 0.853 & \textbf{0.864} & \textbf{0.863} \\
+    Kraken (zero-shot) & 0.729 & \textbf{0.743} & -- & -- \\
+    Surya (zero-shot) & \textbf{0.632} & \textbf{0.638} & -- & -- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Confidence threshold and box merging.}
+The common threshold of 0.25 is not the one with the highest $F_1$.
+We checked this on the validation set (Table~\ref{tab:thresholds}).
+For three of the models, the best $F_1$ was reached at 0.55.
+For the YOLO models it was only about 1 point higher.
+RT-DETR-L gained more, 6.4 points, mostly because a higher threshold removed its duplicate boxes.
+Its share of split lines fell from 14.0\% to 4.5\%, but the share of missed lines more than doubled, from 2.2\% to 5.0\%.
+Box merging, described below, removed the duplicates as well, at the threshold of 0.25 and without missing more lines.
+For all three models, however, the higher threshold lowered the recall of real handwritten lines by 7 to 17 points.
+A missed line cannot be recovered by any later stage (Section~\ref{sec:eval-detection-metrics}), so we preferred recall and kept the threshold of 0.25 for all models.
+
+\begin{table}[H]
+  \centering
+  \caption{Choice of the confidence threshold on the validation set: $F_1$ at the common threshold of 0.25, the best $F_1$ with its threshold, and the recall of real handwritten lines at 0.25 and at that threshold.}
+  \label{tab:thresholds}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    Model & $F_1$ at 0.25 & Best $F_1$ (threshold) & Handwritten recall \\
+    \midrule
+    YOLOv8n & 0.888 & 0.900 (0.55) & 0.644 $\to$ 0.511 \\
+    YOLO11n & 0.879 & 0.892 (0.55) & 0.597 $\to$ 0.431 \\
+    RT-DETR-L & 0.831 & 0.895 (0.55) & 0.655 $\to$ 0.582 \\
+    Faster R-CNN & 0.869 & 0.869 (0.35) & 0.598 $\to$ 0.594 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The second question was whether post-processing of the boxes could help.
+Joining fragments that lie next to each other on the same line made the results worse.
+In our annotations, the label and the value of a form field are separate lines, so joining them created merged lines.
+What helped was merging only boxes that strongly overlap, which in practice removes duplicates.
+We chose its parameters on the validation set, and Table~\ref{tab:box-merging} shows its effect on the test set.
+RT-DETR-L gained the most: its $F_1$ rose from 0.810 to 0.887 and the share of split lines fell from 16.4\% to 7.2\%.
+This is consistent with the lack of NMS in this model (Section~\ref{sec:models-line-detectors}).
+Figure~\ref{fig:rtdetr-merging} shows an example of such duplicates on a note from testset v2.
+The YOLO models gained less, and Faster R-CNN, which uses NMS with a stricter threshold, did not gain at all.
+We therefore use box merging only for RT-DETR-L.
+
+\begin{table}[H]
+  \centering
+  \caption{Effect of merging strongly overlapping boxes on the synthetic test set (threshold 0.25; without $\to$ with merging).}
+  \label{tab:box-merging}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    Model & $F_1$ & Split & Merged & Missed \\
+    \midrule
+    YOLOv8n & 0.860 $\to$ 0.876 & 11.4\% $\to$ 7.5\% & 3.5\% $\to$ 4.1\% & 1.9\% $\to$ 2.0\% \\
+    YOLO11n & 0.849 $\to$ 0.868 & 11.9\% $\to$ 7.4\% & 3.3\% $\to$ 4.3\% & 2.2\% $\to$ 2.2\% \\
+    RT-DETR-L & 0.810 $\to$ 0.887 & 16.4\% $\to$ 7.2\% & 1.7\% $\to$ 2.0\% & 1.1\% $\to$ 1.1\% \\
+    Faster R-CNN & 0.861 $\to$ 0.859 & 7.1\% $\to$ 5.7\% & 3.9\% $\to$ 5.3\% & 3.0\% $\to$ 3.0\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/rtdetr_merging.png}
+  \caption{Boxes of RT-DETR-L from the second run on a note of testset v2 at the threshold of 0.25, without merging (a) and after merging strongly overlapping boxes (b). The duplicates lie almost exactly on top of each other, so the number next to a line gives how many boxes were merged into one.}
+  \label{fig:rtdetr-merging}
+\end{figure}
+
+\paragraph{Hyperparameter optimization.}
+The hyperparameter optimization had three steps.
+In the first one, the search on the subsample looked very promising (Table~\ref{tab:hpo-subsample}).
+The best trial of YOLOv8n was 4.2 points better than the settings of the second run, and for RT-DETR-L the gain was 7.2 points.
+Note that the reference values in this table are lower than in the second run, because each trial took only 10 epochs on the subsample.
+For Faster R-CNN, the search found almost nothing.
+Its best trial had a learning rate of 0.0157, which is almost exactly the 0.016 obtained from linear scaling.
+Anchors adjusted to the shape of the lines made the results worse, even though text lines are much flatter than the default anchors.
+
+\begin{table}[H]
+  \centering
+  \caption{Hyperparameter optimization on the subsample (10 epochs per trial): validation mAP$_{50:95}$ of the trial with the settings of the second run and of the best trial.}
+  \label{tab:hpo-subsample}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    Model & Trials & Pruned & Second-run settings & Best trial \\
+    \midrule
+    YOLOv8n & 25 & 19 & 0.516 & 0.558 \\
+    RT-DETR-L & 21 & 13 & 0.471 & 0.543 \\
+    Faster R-CNN & 20 & 12 & 0.489 & 0.491 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+In the second step, we trained the two best trials of YOLOv8n and RT-DETR-L on the full data (Table~\ref{tab:hpo-full}).
+The gain did not hold.
+For YOLOv8n, the results were within the noise of the second run.
+RT-DETR-L was even worse, and its test $F_1$ fell to 0.773 and 0.706.
+With the higher learning rate, it reached its best validation result already in epoch 4 to 9, and then got worse.
+Figure~\ref{fig:rtdetr-hpo-curves} shows these curves next to the second run.
+
+\begin{table}[H]
+  \centering
+  \caption{The two best trials of each model retrained on the full data, compared with the second run (validation mAP$_{50:95}$ at the best epoch; test $F_1$ and mAP$_{50:95}$).}
+  \label{tab:hpo-full}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    Run & Val mAP$_{50:95}$ & Test $F_1$ & Test mAP$_{50:95}$ \\
+    \midrule
+    YOLOv8n, second run & 0.552 & 0.860 & 0.496 \\
+    YOLOv8n, trial 13 & 0.556 & 0.857 & 0.491 \\
+    YOLOv8n, trial 3 & 0.558 & 0.846 & 0.493 \\
+    RT-DETR-L, second run & 0.565 & 0.810 & 0.538 \\
+    RT-DETR-L, trial 14 & 0.547 & 0.773 & 0.545 \\
+    RT-DETR-L, trial 17 & 0.540 & 0.706 & 0.541 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/rtdetr_hpo_curves.png}
+  \caption{Validation mAP$_{50:95}$ of RT-DETR-L in the second run and in the two best HPO trials retrained on the full data.}
+  \label{fig:rtdetr-hpo-curves}
+\end{figure}
+
+In the third step, we checked YOLOv8n on the full data in more detail (Table~\ref{tab:seed-lr}).
+Three seeds with the same settings differed by about 1 point.
+A four times higher learning rate gave 0.7 points more on the validation set, but on the test set the difference was within the noise.
+
+\begin{table}[H]
+  \centering
+  \caption{YOLOv8n on the full data: the same settings with different seeds, and the learning rate of the second run (0.0005) multiplied by a factor.}
+  \label{tab:seed-lr}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    Run & Val mAP$_{50:95}$ & Test $F_1$ & Test mAP$_{50:95}$ \\
+    \midrule
+    seed 0 (second run) & 0.552 & 0.860 & 0.496 \\
+    seed 1 & 0.545 & 0.849 & 0.490 \\
+    seed 2 & 0.542 & 0.859 & 0.482 \\
+    LR $\times 0.5$ & 0.537 & 0.848 & 0.475 \\
+    LR $\times 2$ & 0.554 & 0.854 & 0.491 \\
+    LR $\times 4$ & 0.559 & 0.858 & 0.501 \\
+    LR $\times 8$ & 0.558 & 0.852 & 0.498 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+We see two reasons why the search on the subsample overestimated the gain.
+First, a trial had only 672 optimizer steps, compared with 4410 for YOLOv8n and 8820 for RT-DETR-L in full training.
+In such a short training, a higher learning rate wins, but in a long one it is too high.
+Second, we picked the best of 25 noisy trials, each with a single seed, so part of the measured gain was luck.
+In the end, we kept the models from the second run.
+Their settings are about 1 to 2 points from the best ones we found.
+
+\paragraph{Real documents.}
+The synthetic test set says little about real documents (Section~\ref{sec:eval-reproducibility}).
+Table~\ref{tab:v2-f1} shows the results on testset v2, on which none of the models was tuned.
+YOLOv8n dropped from 0.860 on the synthetic test set to 0.672.
+Its main problem was splitting long handwritten lines: 20\% of all lines were split (Table~\ref{tab:v2-errors}).
+Faster R-CNN was the worst on notes, but on patient cards the version with the constant learning rate was the best model of the second run (0.789).
+The cards are printed forms, so they are much closer to the synthetic training data than the handwritten notes.
+
+\begin{table}[H]
+  \centering
+  \caption{$F_1$ on testset v2 (threshold 0.25). The 30 new notes are a subset of all 138 notes. Values within 1 point of the best in each column are in bold; Faster R-CNN with the constant learning rate is shown for comparison only.}
+  \label{tab:v2-f1}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    Model & Notes (138) & New notes (30) & Cards (27) & All (165) \\
+    \midrule
+    YOLOv8n & 0.631 & 0.710 & \textbf{0.784} & 0.672 \\
+    RT-DETR-L & 0.621 & 0.776 & 0.693 & 0.641 \\
+    RT-DETR-L + merging & 0.691 & 0.876 & 0.740 & 0.705 \\
+    Faster R-CNN (constant LR) & 0.374 & 0.362 & 0.789 & 0.476 \\
+    Faster R-CNN (cosine) & 0.465 & 0.420 & 0.769 & 0.542 \\
+    YOLOv8n + handwriting & \textbf{0.793} & \textbf{0.894} & \textbf{0.777} & \textbf{0.788} \\
+    RT-DETR-L + handwriting & \textbf{0.788} & 0.860 & 0.677 & 0.753 \\
+    RT-DETR-L + handwriting + merging & \textbf{0.793} & \textbf{0.899} & 0.709 & 0.767 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{Line-level errors on the whole testset v2 (165 pages). Values within 1 percentage point of the best in each column are in bold; Faster R-CNN with the constant learning rate is shown for comparison only.}
+  \label{tab:v2-errors}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    Model & Split & Merged & Missed \\
+    \midrule
+    YOLOv8n & 20.0\% & 10.0\% & 8.0\% \\
+    RT-DETR-L & 21.6\% & 15.3\% & 4.4\% \\
+    RT-DETR-L + merging & 10.4\% & 16.1\% & 4.6\% \\
+    Faster R-CNN (constant LR) & 30.5\% & 5.5\% & 5.1\% \\
+    Faster R-CNN (cosine) & 27.5\% & \textbf{8.4\%} & 4.7\% \\
+    YOLOv8n + handwriting & 9.5\% & 29.8\% & 5.0\% \\
+    RT-DETR-L + handwriting & 11.7\% & 31.8\% & \textbf{2.1\%} \\
+    RT-DETR-L + handwriting + merging & \textbf{4.2\%} & 32.5\% & \textbf{2.1\%} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Fine-tuning with handwritten pages (Section~\ref{sec:data-handwritten-pages}) helped both architectures on notes.
+The $F_1$ of YOLOv8n on notes rose from 0.631 to 0.793, and RT-DETR-L with box merging reached the same value.
+The share of split lines dropped, but the share of merged lines grew to about 30\%.
+In most of these cases, one box covered two lines placed directly one below the other.
+Figure~\ref{fig:note-r2-hw1} shows both effects on one note.
+On cards, the fine-tuning did not help, and for RT-DETR-L it made the results worse (0.709 compared with 0.740).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/note_r2_vs_hw1.png}
+  \caption{Boxes of YOLOv8n on one note of testset v2 at the threshold of 0.25, before (a) and after (b) fine-tuning with handwritten pages.}
+  \label{fig:note-r2-hw1}
+\end{figure}
+
+We did not choose a single final detector, because in the application the user can select any of them (Section~\ref{sec:app-architecture}).
+Instead, the results show which detector suits which kind of document.
+For handwritten notes, the best choice is a model fine-tuned with handwritten pages.
+YOLOv8n and RT-DETR-L with box merging reached the same $F_1$ on notes (0.793), and RT-DETR-L missed the fewest lines (2.1\%).
+For printed forms such as patient cards, the models without this fine-tuning were slightly better, with YOLOv8n at 0.784 and Faster R-CNN with the constant learning rate at 0.789.
+For mixed documents, YOLOv8n with handwritten pages had the highest $F_1$ on the whole testset v2 (0.788), and on cards it stayed close to the model before fine-tuning (0.777).
+When speed matters, YOLOv8n is the clear choice, with 8~ms per page.
+% TODO(Michał i Marek): czy finalny wybór potwierdzi e2e (5.3, 7.7) - sklejone linie mogą kosztować CER.
