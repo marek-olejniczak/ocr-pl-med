@@ -1,9 +1,45 @@
 % OWNER: Marek
-% SCOPE: LoRA and why it fits our data and compute budget.
-% SRC: (paths or commits of the results described here)
+% SCOPE: LoRA and why it fits our data and compute budget. Configuration of our adapter is in 6.3.
+% SRC: training/ocr/surya/cli.py;
 
 \section{Parameter-efficient fine-tuning}
 \label{sec:background-peft}
-Full fine-tuning vs partial or add-ons.
-LoRA description. Hardware constraints and work-arounds.
-% TODO(Marek): write this section.
+Instead of training a model from scratch, we can take a model trained on a large dataset and fine-tune it for our own task with a much smaller number of examples.
+In handwriting recognition, even simple fine-tuning with data augmentation clearly reduces the error on new writers, also when only 16 text lines are available~\cite{kohut2023}.
+In full fine-tuning, all weights of the model are updated.
+For every weight, the gradient and the state of the optimizer also have to be stored, so training needs several times more memory than using the model.
+Every fine-tuned variant is also a full copy of the model.
+In addition, the model may lose some of its earlier abilities, which is known as catastrophic forgetting~\cite{kirkpatrick2017}.
+This is important in our case, because we train on synthetic lines and evaluate on real handwriting.
+
+\paragraph{Parameter-efficient methods.}
+Parameter-efficient fine-tuning (PEFT) methods freeze almost the whole model and train only a small number of parameters, often less than 1\% of its size~\cite{ding2023}.
+One of the first solutions was adapters, which are small layers inserted between the layers of the frozen model~\cite{houlsby2019}.
+However, the additional layers make the model slower~\cite{hu2022}.
+
+\paragraph{LoRA.}
+Low-Rank Adaptation (LoRA) does not add new layers, but learns a correction to selected weight matrices, written as a product of two small matrices~\cite{hu2022}.
+A weight matrix $W$ of size $m \times n$ is replaced with
+\begin{equation}
+  W' = W + \frac{\alpha}{r} B A,
+  \label{eq:lora}
+\end{equation}
+where $B$ has size $m \times r$ and $A$ has size $r \times n$.
+The matrix $W$ stays frozen, and only $A$ and $B$ are trained.
+The rank $r$ determines the number of parameters of the correction, and $\alpha$ is a constant which sets its strength.
+For example, for a matrix of size $1280 \times 1280$ and rank 64, we train about 164 thousand values instead of 1.64 million, which is ten times fewer.
+At the beginning, $B$ is filled with zeros, so the training starts exactly from the base model.
+This approach is based on the observation that a change in a space of a small dimension is enough to fine-tune a large model~\cite{aghajanyan2021}.
+After the training, the correction can be added to the weights, so the model works as fast as before fine-tuning.
+LoRA also has a limitation.
+Experiments with large language models on programming and mathematics showed that, at typical low ranks, it learns a new task slightly worse than full fine-tuning, but it preserves the earlier abilities of the model better~\cite{biderman2024}.
+
+\paragraph{LoRA in text recognition.}
+Chang and Li fine-tuned TrOCR with LoRA in the decoder and its variant, DoRA, in the encoder, and they trained at most 0.7\% of the parameters~\cite{chang2024}.
+Bhattacharyya et al.\ adapted GOT-OCR 2.0 to handwriting in four Indian languages by freezing the vision encoder and using LoRA only in the decoder~\cite{bhattacharyya2026}.
+We do the same with Surya, the largest of the models that we fine-tune (Section~\ref{sec:models-fine-tuned-recognizers}).
+% TODO(Marek): add a reference to the Surya + LoRA figure when it is ready in 6.3.
+Our adapter has 5.2 million parameters, which is 0.7\% of the model, and its file takes 21\,MB instead of 1.4\,GB.
+Because of that, we could train and compare many variants on a single graphics card, for example on successive versions of the synthetic data (Section~\ref{sec:experiments-data-ablations}).
+TrOCR and PARSeq are smaller, so we trained all their weights.
+We did not compare LoRA with full fine-tuning of Surya, so we do not know whether full fine-tuning would give a better result.

@@ -1,9 +1,65 @@
 % OWNER: Marek
-% SCOPE: Noisy channel, lexicon constraints, ByT5, LLM correction, medical-name
-% SCOPE: catalogues.
-% SRC: (paths or commits of the results described here)
+% SCOPE: Noisy channel, lexicon constraints, correction with the image, ByT5, LLM correction, medical text.
+% SCOPE: Our dictionaries are in 4.7, our method in 6.4, its results in 7.6.
 
 \section{OCR post-correction}
 \label{sec:background-post-correction}
-Understanding how OCR makes mistakes. Use of dictionaries and their harm on the results. Learned correction approaches. And other methods for text cleanup.
-% TODO(Marek): write this section.
+Even a good recognition model makes errors which are easy to notice for a person who knows the language, for example it returns a word which does not exist.
+Post-correction is a separate step after recognition, so the recognition model does not have to be changed or trained again~\cite{nguyen2021}.
+It usually consists of three steps: finding a wrong word, generating candidates, and choosing the best of them.
+An error may give a word which does not exist (a non-word error), for example \textit{\.{z}y\l{}h} instead of \textit{\.{z}y\l{}a} (vein), or another correct word (a real-word error), for example \textit{\.{z}yta} (a form of the word for rye)~\cite{kukich1992}.
+Errors of the first type can be found with a dictionary alone, while errors of the second type require knowledge of the context~\cite{nguyen2021}.
+
+\paragraph{Dictionaries and the noisy channel.}
+The simplest method replaces an unknown word with the closest word from a dictionary, according to the edit distance~\cite{levenshtein1966}.
+However, Polish has about 1.7 million word forms~\cite{piasecki2007}, so there are often many words at the same distance.
+The noisy channel model assumes that the correct word $w$ was distorted into the observed word $s$, and it looks for the most probable word $\hat{w}$ in the dictionary $D$~\cite{kernighan1990}:
+\begin{equation}
+  \hat{w} = \arg\max_{w \in D} P(s \mid w) \, P(w).
+  \label{eq:noisy-channel}
+\end{equation}
+$P(w)$ tells how frequent the word is in the language, and $P(s \mid w)$, called the error model, tells how probable the given mistake is.
+Brill and Moore extended the error model from single letters to short sequences of characters~\cite{brill2000}.
+This is important in OCR, where two letters may be read as one, for example ``rn'' as ``m''~\cite{nguyen2021}.
+The probabilities of mistakes can be estimated by comparing the output of a given model with the correct text, so the corrector is adapted to the errors of this particular model~\cite{tong1996, kissos2016}.
+
+The main problem of dictionary methods is the coverage of the dictionary~\cite{nguyen2021}.
+A correct word which is not in the dictionary is treated as an error, and it may be replaced with a similar word which is in the dictionary~\cite{tong1996}.
+In medical text, this is especially dangerous, because it affects drug names and abbreviations.
+
+\paragraph{Using the image.}
+Correction of the text alone does not use the image, although only the image shows what was really written.
+For this reason, a dictionary can be used already during decoding.
+Word beam search limits the output of a CTC model to words from a dictionary, but it allows numbers and punctuation between them~\cite{scheidl2018}.
+On Polish handwritten index cards of a historical dictionary, this method increased the word accuracy from 0.43 to 0.67, and to 0.88 when the dictionary was limited to the alphabetical range of the given box of cards~\cite{idziak2021}.
+In the same work, however, the dictionary made the results worse for a model which was not trained on Polish data, so the benefit depends on the quality of the recognition itself.
+The authors of CRNN showed another way~\cite{shi2017}.
+Their model first reads the image without any limits, and then, from similar words in the dictionary, it chooses the one with the highest probability for this image.
+We use Surya in a similar way to score the candidates (Section~\ref{sec:models-post-processing}).
+
+\paragraph{Learned correction.}
+Correction can also be treated as a translation from text with errors to correct text, and a sequence-to-sequence model can be trained for this task~\cite{nguyen2021}.
+A common choice is ByT5, which works on bytes instead of tokens, so it handles distorted words better~\cite{xue2022, lofgren2024}.
+In the PolEval 2021 competition on correcting the OCR of Polish books, the best system, a fine-tuned mT5 model, reduced the WER from about 0.17--0.19 to 0.037, while a system based on rules and a dictionary reached 0.082~\cite{kobylinski2021}.
+% The WER before correction differs between the PolEval papers: 0.165, 0.181 and 0.187.
+However, this was printed text, in which the errors are different than in handwriting.
+For handwritten essays in Portuguese, small fine-tuned models, including ByT5, were better than much larger LLaMA models~\cite{dearaujo2024}.
+
+Large language models used without fine-tuning give unstable results.
+In one study, they usually made the text worse~\cite{boros2024}, and in another one, they helped for English, but did not give a useful improvement for Finnish~\cite{kanerva2025}.
+A multimodal model which sees the image of the page together with the text clearly improved the transcription of printed documents~\cite{greif2025}.
+When such models corrected their own transcription of handwriting, the improvement was small and not consistent~\cite{crosilla2025}.
+
+\paragraph{Medical text.}
+Medical text contains abbreviations, Latin terms, and drug names which are missing from general dictionaries, so the correction has to be adapted to the domain~\cite{thompson2015}.
+The closest to our task are the works from Wroc\l{}aw University of Technology on the recognition of Polish handwritten medical documents, in which knowledge about the language was used to choose the best sequence of words from the candidates of a word classifier~\cite{godlewski2006, piasecki2007}.
+The best results were given by a simple model based on sequences of three words, while correction based on parsing was worse than no correction at all~\cite{piasecki2007}.
+The author explains this mainly by the schematic language of hospital discharge summaries, and notes that the model was less accurate on other types of documents.
+Drug names are a separate problem, because many of them are similar, and a mistake may be dangerous for the patient~\cite{jagatap2025}.
+Newer systems match the recognized names with a drug catalog~\cite{jagatap2025} or use a language model trained on drug names~\cite{paul2023}.
+
+\paragraph{Our choice.}
+In our work, we chose a dictionary with an error model, and we added the scoring of candidates on the image (Section~\ref{sec:models-post-processing}).
+The error model can be estimated from a small number of real text lines, every change can be explained, and the corrector cannot add a word from outside the dictionary.
+The cost is that it does not correct real-word errors.
+We describe the dictionaries in Section~\ref{sec:data-linguistic-resources}, and the effect of the correction, including the number of damaged correct words, in Section~\ref{sec:experiments-post-processing-results}.
