@@ -1,20 +1,140 @@
 % OWNER: Marek
-% SCOPE: Candidate generation from the confusion matrix, dictionary, ranking, scoring of
-% SCOPE: candidates by the recognizer.
-% SRC: (paths or commits of the results described here)
+% SCOPE: Our corrector: which words are corrected, candidates, error model, scoring on the image, decision,
+% SCOPE: training and tuning. Theory is in 2.6, dictionaries in 4.7, results and ablations in 7.6.
+% SRC: branch postprocessing: package/src/ocr_postprocess/, experiments/evaluation/{run_cv,run_rescore}.py
 
 \section{Post-processing}
 \label{sec:models-post-processing}
-[TODO]
-\begin{itemize}
-  \item correction of the recognizer output, one text line at a time
-  \item cleaning of the line, including removal of repeated phrases
-  \item only out-of-vocabulary words are considered; numbers, symbols, and abbreviations are protected
-  \item candidates generated from a dictionary within a limited edit distance
-  \item ranking with a noisy channel model (Brill and Moore) trained on the errors of our recognizer, combined with word frequencies
-  \item decision thresholds that limit damage to correct words
-  \item re-scoring of the top five candidates by the recognizer using the line image
-  \item a static variant without re-scoring, used as a reference
-\end{itemize}
+The corrector is a separate and optional step after recognition: it receives a recognized text line and corrects single words in it.
+It combines the dictionary and the error model from Section~\ref{sec:background-post-correction} with the scoring of candidates on the image of the line.
+Figure~\ref{fig:corrector} shows its steps.
+Every line is processed separately, and every word is corrected independently of the other corrections.
 
-% TODO(Marek): write this section.
+\begin{figure}[htbp]
+  \centering
+  \definecolor{ours}{HTML}{E67800}
+  \begin{tikzpicture}[
+      font=\small,
+      node distance=9mm and 5mm,
+      box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=13mm, minimum width=33mm, inner sep=3pt},
+      ours/.style={box, fill=ours!18},
+      res/.style={draw=black!50, dashed, rounded corners=2pt, align=center, minimum width=33mm, minimum height=8mm, font=\scriptsize},
+      arr/.style={-{Stealth[length=2mm]}, draw=black!70},
+    ]
+    \newcommand{\eg}[1]{{\scriptsize\color{black!65}#1}}
+    % first row: text only
+    \node[box] (line) {Recognized line\\[-1pt]\eg{gow\k{e}zie ko\'{n}cowe}};
+    \node[ours, right=of line] (select) {Selection of words\\[-1pt]\eg{gow\k{e}zie}};
+    \node[ours, right=of select] (cand) {Candidates\\[-1pt]\eg{346 words}};
+    \node[ours, right=of cand] (rank) {Ranking by text\\[-1pt]\eg{5 best words}};
+    \node[res, above=5mm of select] (terms) {PoliMorf,\\anatomical terms};
+    \node[res, above=5mm of cand] (dict) {PoliMorf};
+    \node[res, above=5mm of rank] (model) {error model,\\word frequencies};
+    % second row: image and decision, from right to left
+    \node[ours, below=of rank] (image) {Scoring on the image\\[-1pt]\eg{5 scores}};
+    \node[ours, left=of image] (decide) {Decision\\[-1pt]\eg{ga\l{}\k{e}zie}};
+    \node[box, left=of decide] (out) {Corrected line\\[-1pt]\eg{ga\l{}\k{e}zie ko\'{n}cowe}};
+    \node[res, below=5mm of image] (surya) {Surya, line image};
+
+    \draw[arr] (line) -- (select);
+    \draw[arr] (select) -- (cand);
+    \draw[arr] (cand) -- (rank);
+    \draw[arr] (rank) -- (image);
+    \draw[arr] (image) -- (decide);
+    \draw[arr] (decide) -- (out);
+    \draw[arr, dashed] (terms) -- (select);
+    \draw[arr, dashed] (dict) -- (cand);
+    \draw[arr, dashed] (model) -- (rank);
+    \draw[arr, dashed] (surya) -- (image);
+  \end{tikzpicture}
+  \caption{Steps of the corrector. Dashed boxes are the resources used in a given step. The small text shows how the word from Table~\ref{tab:corrector-example} is corrected.}
+  \label{fig:corrector}
+\end{figure}
+
+\paragraph{Which words are corrected.}
+Models which generate text sometimes fall into a loop, so first we shorten repetitions: a phrase of up to three words which is repeated at least three times in a row is kept only once.
+We correct only words which consist of letters and are not in PoliMorf (Section~\ref{sec:data-linguistic-resources}).
+We do not change numbers, units, symbols, abbreviations, or words with a hyphen, because in medical text a wrong change of a dose or an abbreviation is more dangerous than a typo left in the text.
+The abbreviations come from PoliMorf, from anatomical terminology, and from the labels used to train the corrector.
+We also skip very short words and words from the list of anatomical terms.
+The corrector does not add missing words and does not join words which were split by the model.
+
+\paragraph{Candidates.}
+The candidates are words from PoliMorf which differ from the recognized word by at most three character edits~\cite{levenshtein1966}.
+Proper names are allowed only if they occur in the NKJP corpus at least five times, because rare surnames often look like recognition errors.
+There are usually many such words (the median is 282 candidates for one word), so the most important part is their ranking.
+
+\paragraph{Error model.}
+The probability $P(s \mid w)$ that the word $w$ is read as $s$ is calculated with the model of Brill and Moore~\cite{brill2000}.
+In our version, one mistake covers at most two characters on each side.
+We train the model on pairs of words: a word from the label and the same word read by our fine-tuned Surya (Section~\ref{sec:models-fine-tuned-recognizers}), also when it was read correctly.
+First, we align the words using the ordinary edit distance and count the mistakes.
+Then we repeat the alignment with the new model, five times in total.
+For example, the trained model gives a probability of 0.12 to reading ``ci'' as ``u'', and 0.20 to reading ``\'{s}'' as ``s''.
+A mistake with a pair of letters is used only if it occurred at least three times and in at least three sources of notes, so that the model does not adapt to a single notebook.
+The model learns mistakes in letters and not in whole words, so it does not memorize ready corrections from the labels.
+
+\paragraph{Ranking and scoring on the image.}
+The probability $P(w)$ is the frequency of the word in NKJP, smoothed with the Good--Turing method~\cite{gale1995}.
+Only 16\% of the words which can be candidates occur in the corpus, so all the others receive the same small frequency.
+Based on $P(s \mid w)$ and $P(w)$, we choose the five best candidates, and then they are scored by Surya.
+We put each candidate into the line and check how probable the whole text of the line is for the given image.
+The model does not generate anything here, it only scores a text which is already known.
+A similar method is used in speech recognition, where a second decoder scores the best hypotheses of the first one~\cite{sainath2019}.
+The final score of a candidate $w$ extends the noisy channel model (Equation~\ref{eq:noisy-channel}) with weights and with the image:
+\begin{equation}
+  S(w) = \log P(s \mid w) + \lambda \log P(w) + \beta \left[ \log P(x_w \mid I) - \log P(x_s \mid I) \right],
+  \label{eq:corrector-score}
+\end{equation}
+where $x_s$ is the recognized line, $x_w$ is the same line with the candidate $w$, $I$ is the image of the line, and $\lambda$ and $\beta$ are weights.
+
+The score of the recognition model alone is not enough to find an error.
+When the correct word was among the five candidates, the model gave it a higher score than its own reading in only 6\% of cases.
+However, the model is good at comparing the candidates with each other: it put the correct word in first place in 92\% of these cases, compared to 86\% for the ranking based only on the text.
+
+Table~\ref{tab:corrector-example} shows an example.
+The line \textit{ga\l{}\k{e}zie ko\'{n}cowe} (terminal branches) was read as \textit{gow\k{e}zie ko\'{n}cowe}.
+Without the image, the best candidate is \textit{gaw\k{e}dzie} (a form of the word for a tale).
+The image clearly points to the correct word, \textit{ga\l{}\k{e}zie}.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Scores of the candidates for the word \textit{gow\k{e}zie}, read by our fine-tuned Surya from the line shown above the table. The column ``Image'' is the difference in square brackets in Equation~\ref{eq:corrector-score}. The weights are $\lambda = 1$ and $\beta = 2$.}
+  \label{tab:corrector-example}
+  \includegraphics[width=0.4\linewidth]{figures/corrector_example.jpg}
+
+  \vspace{2mm}
+  \begin{tabular}{@{}llrrrr@{}}
+    \toprule
+    Candidate & Meaning & $\log P(s \mid w)$ & $\log P(w)$ & Image & $S(w)$ \\
+    \midrule
+    \textbf{ga\l{}\k{e}zie} & branches & $-14.80$ & $-11.82$ & $1.03$ & $\mathbf{-24.57}$ \\
+    powi\k{e}zie & fasciae & $-10.55$ & $-17.05$ & $-13.06$ & $-53.72$ \\
+    paw\k{e}zie & shield (inflected form) & $-9.51$ & $-21.37$ & $-15.60$ & $-62.08$ \\
+    gaw\k{e}dzie & tale (inflected form) & $-7.74$ & $-16.01$ & $-19.25$ & $-62.25$ \\
+    gaw\k{e}dzi\'{c} & to chat & $-12.67$ & $-15.59$ & $-32.38$ & $-93.02$ \\
+    \midrule
+    gow\k{e}zie & recognized word, no change & $-0.57$ & $-21.37$ & $0.00$ & $-21.94$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Decision.}
+A word which is not in the dictionary can still be correct.
+For this reason, we also score the recognized word without changes, as if it were a correct word which the dictionary does not know (the last row of Table~\ref{tab:corrector-example}).
+We change the word only if the score of the best candidate is higher than the score of the recognized word by at least $\delta$, and higher than the score of the second candidate by at least $\mu$.
+The selected value of $\delta$ is negative, so a candidate can win even with a lower score than the recognized word, as in our example.
+This is reasonable, because only about 5\% of the words which reach this step are correct.
+When the candidates have similar scores, the recognized word stays, because a wrong but existing word is harder to notice than a typo.
+As a reference, we use a static variant, which does not look at the image ($\beta = 0$) and has its own thresholds.
+
+\paragraph{Training and tuning.}
+The corrector has to learn from real lines with labels, and we have only a small number of them, so we use cross-validation on testset v2 instead of a separate training set.
+We divide the lines into 10 groups by their source, and each group is corrected by a corrector trained on the other nine.
+The weights and thresholds are selected in the same way inside these nine groups, so the evaluated group does not affect the error model or the thresholds.
+We choose the values which give the fewest character errors and damage at most 0.3\% of the correct words.
+The values selected on all groups are listed in Appendix~\ref{app:hyperparameters}.
+A group means a source and not a writer, so the handwriting of one person may be present in two groups.
+The error model and the thresholds are fitted to one recognition model, so they have to be determined again when this model changes.
+We present the results and the ablation study in Section~\ref{sec:experiments-post-processing-results}.

@@ -6,3 +6,29 @@
 \label{app:hyperparameters}
 
 % TODO(All): write this section.
+
+% SRC (corrector): branch postprocessing, package/.../models/v4_200k_25k-v2/bundle.json, experiments/evaluation/run_rescore.py
+\section{Corrector}
+\label{app:hyperparameters-corrector}
+Table~\ref{tab:corrector-parameters} lists the parameters of the corrector from Section~\ref{sec:models-post-processing}.
+They were selected with cross-validation on all 10 groups of testset v2.
+During the evaluation, the values were selected separately for each group, so they could differ from those in the table.
+The selected $\beta$ is the largest tested value, so a wider range might give a better result.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Parameters of the corrector: tested and selected values for the variant with scoring on the image and for the static variant.}
+  \label{tab:corrector-parameters}
+  \begin{tabular}{@{}lllrr@{}}
+    \toprule
+    Parameter & Meaning & Tested values & With image & Static \\
+    \midrule
+    $\lambda$ & weight of the word frequency & 0.5, 0.75, 1 & 1.0 & 0.75 \\
+    $\beta$ & weight of the image & 0, 0.25, 0.5, 1, 2 & 2.0 & 0 \\
+    $\delta$ & advantage over the recognized word & from $-16$ to 10, step 0.5 & $-10.0$ & $-7.0$ \\
+    $\mu$ & advantage over the second candidate & 0, 0.5, 1, 2, 3 & 0.5 & 3.0 \\
+    $L_{\min}$ & minimum length of the word & 3, 4, 5, 6 & 3 & 6 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
