@@ -26,6 +26,25 @@ test('main flow', async ({ page }) => {
   await expect(page.locator('.text-line', { hasText: 'linia 2' })).toBeVisible()
   await expect(page.getByText('Przetwarzanie zakończone')).toBeVisible()
 
+  // the recognised text can be selected on the scan itself
+  const layerLines = page.locator('.text-layer-line')
+  await expect(layerLines).toHaveCount(2)
+  await layerLines.first().hover()
+  await expect(page.locator('.text-line', { hasText: 'linia 1' })).toHaveClass(/highlighted/)
+  const first = await layerLines.first().boundingBox()
+  const second = await layerLines.nth(1).boundingBox()
+  if (first === null || second === null) {
+    throw new Error('the text layer is not on screen')
+  }
+  await page.mouse.move(first.x + 1, first.y + first.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(second.x + second.width - 1, second.y + second.height / 2, { steps: 5 })
+  await page.mouse.up()
+  const selected = await page.evaluate(() => String(window.getSelection()))
+  expect(selected).toContain('\n')
+  expect(selected.replace(/\s+/g, ' ').trim()).toBe('linia 1 linia 2')
+  await page.evaluate(() => window.getSelection()!.removeAllRanges())
+
   // processing again asks first, because it would replace the lines
   await processButton(page).click()
   await expect(page.getByRole('dialog')).toContainText('zastąpi istniejące ramki')

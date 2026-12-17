@@ -17,6 +17,7 @@
   --well: rgba(0, 0, 0, 0.05);
   --accent: #0a7aff;
   --accent-t: rgba(10, 122, 255, 0.12);
+  --selection: rgba(10, 122, 255, 0.32);
   --orange: #c77a00;
   --orange-t: rgba(242, 157, 11, 0.16);
   --green: #2fb350;
@@ -44,6 +45,7 @@
   --well: rgba(255, 255, 255, 0.07);
   --accent: #0a84ff;
   --accent-t: rgba(10, 132, 255, 0.22);
+  --selection: rgba(10, 132, 255, 0.45);
   --orange: #ffb340;
   --orange-t: rgba(255, 179, 64, 0.18);
   --green: #32d74b;
@@ -71,6 +73,16 @@ body {
 button {
   font: inherit;
   color: inherit;
+}
+
+/* Labels of buttons and toolbars are not text to copy: a selection dragged
+   from the scan past its edge would pick them up. */
+button,
+.scan-toolbar,
+.edit-hint,
+.text-header {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .glass {
@@ -672,6 +684,7 @@ button {
 }
 
 .scan-page {
+  position: relative;
   margin: 0 auto;
   box-shadow: var(--page-shadow);
   border-radius: 3px;
@@ -681,6 +694,32 @@ button {
 
 :root.dark .scan-page {
   filter: brightness(0.92);
+}
+
+/* invisible text over the scan (TextLayer): only the selection shows */
+.text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.text-layer-line {
+  position: absolute;
+  overflow: hidden; /* the selection of the line's end would stick out of the box */
+  color: transparent;
+  cursor: text;
+}
+
+.text-layer-row {
+  display: block;
+  width: max-content;
+  white-space: pre;
+  transform-origin: 0 0;
+}
+
+.text-layer ::selection {
+  background: var(--selection);
+  color: transparent;
 }
 
 .scan-toolbar {

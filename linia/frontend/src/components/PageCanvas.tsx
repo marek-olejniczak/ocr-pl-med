@@ -1,4 +1,6 @@
 // The scan of one page with its line boxes, drawn with react-konva (a canvas).
+// Outside edit mode the invisible text layer lies on top (TextLayer), so the
+// recognised text can be selected on the scan.
 //
 // Coordinates: line boxes are stored in pixels of the page image. On screen
 // the page is drawn `scale` times bigger or smaller, so every value is
@@ -10,6 +12,7 @@ import type Konva from 'konva'
 import { Image as KonvaImage, Layer, Rect, Stage, Transformer } from 'react-konva'
 import { addBox, clampBox, moveBox } from '../lines'
 import type { Line, Page } from '../types'
+import TextLayer from './TextLayer'
 
 const ACCENT = '#0a7aff'
 const ACCENT_FILL = 'rgba(10, 122, 255, 0.12)'
@@ -171,6 +174,9 @@ export default function PageCanvas(props: Props) {
                        anchorSize={8} borderStroke={ACCENT} anchorStroke={ACCENT} />
         </Layer>
       </Stage>
+      {!props.editMode && (
+        <TextLayer lines={page.lines} scale={scale} onHoverLine={props.onHoverLine} />
+      )}
     </div>
   )
 }
