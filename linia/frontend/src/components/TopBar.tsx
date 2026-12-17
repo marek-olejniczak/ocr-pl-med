@@ -2,7 +2,7 @@
 // switch, and (passed in as children) the model pickers and the process button.
 
 import type { ReactNode } from 'react'
-import { Columns2, FileImage, Moon, Sun, Text } from 'lucide-react'
+import { Columns2, FileImage, LoaderCircle, Moon, Sun, Text } from 'lucide-react'
 import { plural } from '../polish'
 import type { Job, LiniaDocument } from '../types'
 
@@ -38,26 +38,14 @@ export function jobDescription(job: Job): string {
 }
 
 export default function TopBar(props: Props) {
+  const job = props.job
+  const activeJob = job !== null && (job.status === 'queued' || job.status === 'running') ? job : null
   let title = 'Linia'
   let subtitle = <span>Dodaj skan lub PDF, żeby zacząć</span>
   if (props.document !== undefined) {
     title = props.document.name
     const pageCount = props.document.pages.length
     subtitle = <span>{pageCount} {pagesWord(pageCount)}</span>
-    const job = props.job
-    if (job !== null && (job.status === 'queued' || job.status === 'running')) {
-      let percent = 0
-      if (job.total > 0) {
-        percent = Math.round((job.completed / job.total) * 100)
-      }
-      subtitle = (
-        <span>
-          {pageCount} {pagesWord(pageCount)} ·
-          <span className="progress"><i style={{ width: percent + '%' }} /></span>
-          {jobDescription(job)}
-        </span>
-      )
-    }
   }
 
   return (
@@ -66,7 +54,18 @@ export default function TopBar(props: Props) {
         <b>{title}</b>
         {subtitle}
       </div>
-      <div className="spacer" />
+      <div className="spacer">
+        {activeJob !== null && (
+          <div className="job-progress">
+            <div className="job-progress-status" role="status">
+              <LoaderCircle size={16} aria-hidden="true" />
+              <span>{jobDescription(activeJob)}</span>
+            </div>
+            <progress aria-label="Postęp przetwarzania" max={activeJob.total || 1}
+                      value={activeJob.total > 0 ? activeJob.completed : undefined} />
+          </div>
+        )}
+      </div>
       <div className="card glass">
         <div className="segmented">
           <ViewButton view="scan" current={props.view} onView={props.onView} icon={<FileImage size={14} />} label="Skan" />

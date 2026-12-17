@@ -13,7 +13,7 @@ import type { Line, Page } from '../types'
 
 const ACCENT = '#0a7aff'
 const ACCENT_FILL = 'rgba(10, 122, 255, 0.12)'
-const FAINT = 'rgba(10, 122, 255, 0.4)'
+const FAINT = 'rgba(10, 92, 210, 0.75)'
 const MIN_NEW_BOX = 5 // pixels of the page; smaller drags are treated as clicks
 
 type Props = {

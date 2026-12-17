@@ -30,12 +30,12 @@ type Props = {
 
 export default function ScanView(props: Props) {
   const { page } = props
-  const [zoom, setZoom] = useState(1) // 1 = the page fits the column width
-  const [showBoxes, setShowBoxes] = useState(false)
+  const [zoom, setZoom] = useState(1)
+  const [showBoxes, setShowBoxes] = useState(true)
   const [editMode, setEditMode] = useState(false)
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null)
   const [showStages, setShowStages] = useState(false)
-  const columnWidth = useWidth()
+  const viewport = useViewport()
 
   // Another page: nothing is selected there.
   useEffect(() => {
@@ -73,15 +73,16 @@ export default function ScanView(props: Props) {
   }
 
   let scale = 0
-  if (columnWidth.width > 0) {
-    scale = ((columnWidth.width - SIDE_MARGIN) / page.width) * zoom
+  if (viewport.width > SIDE_MARGIN && viewport.height > SIDE_MARGIN) {
+    scale = Math.min((viewport.width - SIDE_MARGIN) / page.width,
+                     (viewport.height - SIDE_MARGIN) / page.height) * zoom
   }
 
   return (
-    <section className="scan-column" ref={columnWidth.ref}>
+    <section className="scan-column">
       {showStages && <StagesPanel document={props.document} page={page} detectorId={props.detectorId}
                                    photometric={props.photometric} />}
-      <div className="scan-scroller" hidden={showStages}>
+      <div className="scan-scroller" ref={viewport.ref} hidden={showStages}>
         {scale > 0 && (
           <PageCanvas imageUrl={pageImageUrl(props.document.id, page.id)} page={page} scale={scale}
                       showBoxes={showBoxes} editMode={editMode}
@@ -100,7 +101,8 @@ export default function ScanView(props: Props) {
       <div className="scan-toolbar glass">
         <button className="icon-button" title="Pomniejsz" onClick={() => changeZoom(-ZOOM_STEP)}
                 disabled={zoom <= MIN_ZOOM}><Minus size={16} /></button>
-        <span className="zoom-value">{Math.round(zoom * 100)}%</span>
+        <button className="icon-button zoom-value" title="Dopasuj całą stronę"
+          onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
         <button className="icon-button" title="Powiększ" onClick={() => changeZoom(ZOOM_STEP)}
                 disabled={zoom >= MAX_ZOOM}><Plus size={16} /></button>
         <div className="vsep" />
@@ -122,21 +124,21 @@ export default function ScanView(props: Props) {
 }
 
 // The width of an element, kept up to date when the window or the layout changes.
-function useWidth() {
-  const ref = useRef<HTMLElement>(null)
-  const [width, setWidth] = useState(0)
+function useViewport() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ width: 0, height: 0 })
 
   useEffect(() => {
     const element = ref.current
     if (element === null) {
       return
     }
-    const observer = new ResizeObserver(() => setWidth(element.clientWidth))
+    const observer = new ResizeObserver(() => setSize({ width: element.clientWidth, height: element.clientHeight }))
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
 
-  return { ref: ref, width: width }
+  return { ref, ...size }
 }
 
 export function isTyping(event: KeyboardEvent): boolean {

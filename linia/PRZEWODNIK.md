@@ -65,7 +65,7 @@ więc żądanie HTTP tylko *zleca* pracę i od razu wraca (202). Pracę robi jed
 wątek w tle (`ThreadPoolExecutor(max_workers=1)`), więc dwa zadania nigdy nie
 biją się o jeden model. Stan zadania leży w bazie (tabela `jobs`).
 
-**d) Błędy jako klasy.** `backend/errors.py`: `NotFound` → 404, `Invalid` → 400,
+**d) Błędy jako klasy.** `backend/errors.py`: `NotFound` → 404, `Invalid` → 422, `QueueFull` → 429,
 `Conflict` → 409, `NeedsConfirmation` → 409 + pole `confirm`. Kod rzuca
 wyjątek, a `api/app.py: domain_error()` zamienia go na odpowiedź z polskim
 komunikatem. Frontend (`api.ts: ApiError`) pokazuje ten komunikat użytkownikowi.
