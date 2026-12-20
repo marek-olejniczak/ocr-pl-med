@@ -51,12 +51,58 @@ To make the writing input as close to real handwriting as possible, we change it
 
 \paragraph{Paper artifacts.}
 
-%% todo...
+A document that went through a hospital rarely contains only printed and handwritten text. We added three kinds of marks that are common on such paper, and you can see them in the bottom row of Figure~\ref{fig:form-scan-artifacts}.
+
+Stamps appear on 4867 of the 20,008 pages.
+Each stamp carries the name of a hospital ward and the name of a doctor, is either rectangular or round and is pressed at an angle of up to 20 degrees, positioned so that it covers small part of the existing text. Only a rectangular stamp is tilted by no more than five degrees receives boxes for its lines, because a straight box still fits the text at such an angle. This occurred on 967 pages.
+
+Stray pen strokes, ranging from one to three, are on 4080 pages. They look like a pen touching the paper by accident and are drawn with the same ink as the handwriting. A highlighter passes over one to three lines on 2340 pages and leaves the boxes of these lines unchanged.
+
+Strokes, round stamps and strongly tilted stamps have no boxes on purpose.
+The detector should learn that not every dark shape on paper is a line of text.
 
 \paragraph{Scan profiles.}
 
-%% todo...
+A filled from reaches a computer through a scanner or a copier, and each of them leaves its own traces. The generator imitates this in the last step by giving each page one of three profiles, shown in the top row of Figure~\ref{fig:form-scan-artifacts}.
+
+The color scan was used for 9092 pages and the grayscale scan for 6960. Both add uneven lightning, Gaussian noise and slight blur. The photocopy, used for 3956 pages, imitates a document that was copied a several times. Its contrast is pushed to almost pure black and white, so thin pen strokes partly disappear, and random black and white dots are scattered over the entire image. About one in three photocopies also has a vertical toner streak.
+In the end every images is saved as a JPEG with a quality setting between 75 and 92 on a scale from 1 to 100, where lower value means stronger compression and more visible distortions. 
+
+All these steps change only how the page looks. Nothing is moved, boxes saved during filling stay as they were before. We left out the rotation for the same: the boxes are straight rectangles and would no longer fit a rotated line. 
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{figures/form_scan_artifacts.jpg}
+    \caption{Scan profiles and paper artifacts added by the generator. Top row: the same part of a form as a color scan (A), a grayscale scan (B) and a photocopy (C). Bottow row: a highlighter mark (D), a stamp (E) and a stray pen stroke (F).}
+    \label{fig:form-scan-artifacts}
+\end{figure}
 
 \paragraph{Dataset.}
 
-%% todo...
+We generated 329 variants of each of the 61 template pages, which gave us 20,008 pages. The generation used a fixed random seed, so the whole dataset can be generated again for the same templates. 
+Table~\ref{tab:form-dataset} summarizes its content.
+Printed lines make up most of the 1,089,766 boxes, because a form has much more printed text than fields to write in. 
+
+The boxes are saved in the COCO format. We keep the text of every generated line and a file with all settings drawn for it for every image: the font, the ink color, the scan profile and the added artifacts. This allowed us to easily count the numbers from the dataset itself. 
+
+All line detectors compared in Section~\ref{sec:models-line-detectors} were trained on this dataset. It was divided by template page, not by image, into 43 pages for training, 9 for validation and 9 for testing. Later fine-tuning runs mixed it with handwritten pages from public datasets, described in Section~\ref{sec:data-handwritten-pages}
+ 
+\begin{table}[H]
+    \centering
+    \caption{Content of the synthetic dataset for line detection.}
+    \label{tab:form-dataset}
+    \begin{tabular}{lr}
+        \toprule
+        Template pages & 61 \\
+        Generated pages & 20,008 \\
+        \quad on an empty background & 14,289 \\
+        \quad on a partly filled background & 5719 \\
+        \midrule
+        Boxes of text lines & 1,089,766 \\
+        \quad printed text & 827,544 \\
+        \quad synthetic handwriting & 216,650 \\
+        \quad real handwriting & 42,683 \\
+        \quad stamps & 2889 \\
+        \bottomrule
+    \end{tabular}
+\end{table}

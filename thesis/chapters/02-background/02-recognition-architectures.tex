@@ -11,22 +11,22 @@ The encoder is a convolutional network or a vision transformer (ViT), which spli
 The model families differ mainly in the decoder, so we use it to organize this section.
 
 \paragraph{Recurrent networks with CTC.}
-In the first family, a convolutional network extracts features from the image and a bidirectional LSTM reads them in both directions, so every position has information about its context.
+In the first family, a convolutional network extracts features from the image and a bidirectional LSTM reads them in both directions, so every position has information about its context. \textcolor{red}{przydałoby się cytowanie do LSTM gdzieś i opis wersji dwukierunkowej}
 The text is decoded with Connectionist Temporal Classification (CTC)~\cite{graves2006}.
 For every column of features, CTC predicts a probability distribution over the characters of the alphabet and an additional blank symbol.
 The text is obtained by merging repeated characters and removing the blanks, and the loss function sums over all alignments which give the correct text.
 Graves et al.\ showed that this approach works well for handwriting~\cite{graves2009}.
-Puigcerver later showed that multidimensional recurrent layers can be replaced with convolutions and one-dimensional LSTM layers without loss of accuracy~\cite{puigcerver2017}.
-The same scheme, known as CRNN, became a standard in scene text recognition~\cite{shi2017}.
+Puigcerver later showed that multidimensional recurrent layers \textcolor{red}{ Jeszcze nie miałeś wspomnianych wielowymiarowych warstw rekurencyjnych a tu piszesz że można je zastąoić.}can be replaced with convolutions and one-dimensional LSTM layers without loss of accuracy~\cite{puigcerver2017}. 
+The same scheme, known as CRNN, became a standard in scene text recognition~\cite{shi2017}. \textcolor{red}{CRNN macie już w pierwszym zdaniu tego akapitu a nie jest wprowadzony tutaj.}
 Newer models of this family, such as SVTR, replace recurrence with blocks which mix features, but still decode with CTC~\cite{du2022}.
-Some works also question whether recurrence is needed at all in handwriting recognition~\cite{coquenet2019}.
+Some works also question whether recurrence is needed at all in handwriting recognition~\cite{coquenet2019}. \textcolor{red}{a co proponują?}
 
-All positions are predicted at once, so decoding is fast, and the length of the output is limited only by the width of the image.
+All positions are predicted at once, \textcolor{red}{to jest lstm więc pytanie czy to jest poprawne} so decoding is fast, and the length of the output is limited only by the width of the image.
 However, CTC assumes that the characters at consecutive positions are predicted independently.
 For this reason, the model does not learn directly which sequences of letters are likely in a given language.
-Language knowledge has to be added from outside, for example with a dictionary or a language model during beam search (Section~\ref{sec:background-post-correction}).
+Language knowledge has to be added from outside, for example with a dictionary or a language model during beam search (Section~\ref{sec:background-post-correction}). \textcolor{red}{Możecie to nzawać ogólniej to post-correction jest ok, a konkretny beam search przenieść go właściwego rozdziału}
 For the same reason, a CTC model does not replace an unknown word with a similar word from its training data, which matters for drug names and abbreviations.
-Most engines in our comparison belong to this family: Tesseract, EasyOCR, Calamari, Kraken, and PaddleOCR (Section~\ref{sec:models-zero-shot-models}).
+Most engines in our comparison belong to this family: Tesseract, EasyOCR, Calamari, Kraken, and PaddleOCR (Section~\ref{sec:models-zero-shot-models}). \textcolor{red}{te modele muszą być wprowadzone w przeglądzie literatury}
 
 \paragraph{Encoder-decoder models with attention.}
 In the second family, an autoregressive decoder generates the text character by character, or token by token.

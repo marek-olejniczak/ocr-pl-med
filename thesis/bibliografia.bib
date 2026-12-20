@@ -490,93 +490,6 @@
   archivePrefix = {arXiv},
 }
 
-% --- 2.5 Parameter-efficient fine-tuning ---
-@inproceedings{hu2022,
-  author    = {Hu, Edward J. and Shen, Yelong and Wallis, Phillip and Allen-Zhu, Zeyuan and Li, Yuanzhi and Wang, Shean and Wang, Lu and Chen, Weizhu},
-  title     = {{LoRA}: Low-Rank Adaptation of Large Language Models},
-  booktitle = {International Conference on Learning Representations (ICLR)},
-  year      = {2022},
-  eprint    = {2106.09685},
-  archivePrefix = {arXiv},
-}
-
-@inproceedings{houlsby2019,
-  author    = {Houlsby, Neil and Giurgiu, Andrei and Jastrzebski, Stanislaw and Morrone, Bruna and de Laroussilhe, Quentin and Gesmundo, Andrea and Attariyan, Mona and Gelly, Sylvain},
-  title     = {Parameter-Efficient Transfer Learning for {NLP}},
-  booktitle = {Proceedings of the 36th International Conference on Machine Learning (ICML)},
-  series    = {Proceedings of Machine Learning Research},
-  volume    = {97},
-  pages     = {2790--2799},
-  year      = {2019},
-}
-
-@inproceedings{aghajanyan2021,
-  author    = {Aghajanyan, Armen and Gupta, Sonal and Zettlemoyer, Luke},
-  title     = {Intrinsic Dimensionality Explains the Effectiveness of Language Model Fine-Tuning},
-  booktitle = {Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics (ACL)},
-  pages     = {7319--7328},
-  year      = {2021},
-  doi       = {10.18653/v1/2021.acl-long.568},
-}
-
-% TODO(Marek): check the volume and pages of ding2023 on the publisher's page.
-@article{ding2023,
-  author  = {Ding, Ning and others},
-  title   = {Parameter-efficient fine-tuning of large-scale pre-trained language models},
-  journal = {Nature Machine Intelligence},
-  volume  = {5},
-  pages   = {220--235},
-  year    = {2023},
-  doi     = {10.1038/s42256-023-00626-4},
-}
-
-@article{biderman2024,
-  author  = {Biderman, Dan and others},
-  title   = {{LoRA} Learns Less and Forgets Less},
-  journal = {Transactions on Machine Learning Research},
-  year    = {2024},
-  eprint  = {2405.09673},
-  archivePrefix = {arXiv},
-}
-
-@article{kirkpatrick2017,
-  author  = {Kirkpatrick, James and others},
-  title   = {Overcoming catastrophic forgetting in neural networks},
-  journal = {Proceedings of the National Academy of Sciences},
-  volume  = {114},
-  number  = {13},
-  pages   = {3521--3526},
-  year    = {2017},
-  doi     = {10.1073/pnas.1611835114},
-}
-
-@inproceedings{kohut2023,
-  author    = {Koh{\'u}t, Jan and Hradi{\v{s}}, Michal},
-  title     = {Finetuning Is a Surprisingly Effective Domain Adaptation Baseline in Handwriting Recognition},
-  booktitle = {Document Analysis and Recognition -- ICDAR 2023},
-  series    = {Lecture Notes in Computer Science},
-  volume    = {14190},
-  pages     = {269--286},
-  year      = {2023},
-}
-
-@misc{chang2024,
-  author        = {Chang, Da and Li, Yu},
-  title         = {Mixed Text Recognition with Efficient Parameter Fine-Tuning and Transformer},
-  year          = {2024},
-  eprint        = {2404.12734},
-  archivePrefix = {arXiv},
-}
-
-@inproceedings{bhattacharyya2026,
-  author    = {Bhattacharyya, Shaon and Mondal, Ajoy and Jawahar, C. V.},
-  title     = {{IndicPage-OCR}: Robust Low-Resource Adaptation for Multi-Script {Indic} Handwritten Page Recognition},
-  booktitle = {Document Analysis Systems (DAS 2026)},
-  pages     = {317--333},
-  year      = {2026},
-  doi       = {10.1007/978-3-032-36207-0_19},
-}
-
 % --- 2.6 OCR post-correction ---
 @article{nguyen2021,
   author  = {Nguyen, Thi Tuyet Hai and Jatowt, Adam and Coustaty, Mickael and Doucet, Antoine},
@@ -762,6 +675,92 @@
   pages     = {445--463},
   year      = {2023},
   doi       = {10.1007/978-3-031-41685-9_28},
+}
+
+% --- 2.5 Parameter-efficient fine-tuning ---
+@inproceedings{hu2022,
+  author    = {Hu, Edward J. and Shen, Yelong and Wallis, Phillip and Allen-Zhu, Zeyuan and Li, Yuanzhi and Wang, Shean and Wang, Lu and Chen, Weizhu},
+  title     = {{LoRA}: Low-Rank Adaptation of Large Language Models},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2022},
+  eprint    = {2106.09685},
+  archivePrefix = {arXiv},
+}
+
+@inproceedings{houlsby2019,
+  author    = {Houlsby, Neil and Giurgiu, Andrei and Jastrzebski, Stanislaw and Morrone, Bruna and de Laroussilhe, Quentin and Gesmundo, Andrea and Attariyan, Mona and Gelly, Sylvain},
+  title     = {Parameter-Efficient Transfer Learning for {NLP}},
+  booktitle = {Proceedings of the 36th International Conference on Machine Learning (ICML)},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {97},
+  pages     = {2790--2799},
+  year      = {2019},
+}
+
+@inproceedings{aghajanyan2021,
+  author    = {Aghajanyan, Armen and Gupta, Sonal and Zettlemoyer, Luke},
+  title     = {Intrinsic Dimensionality Explains the Effectiveness of Language Model Fine-Tuning},
+  booktitle = {Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics (ACL)},
+  pages     = {7319--7328},
+  year      = {2021},
+  doi       = {10.18653/v1/2021.acl-long.568},
+}
+
+@article{ding2023,
+  author  = {Ding, Ning and others},
+  title   = {Parameter-efficient fine-tuning of large-scale pre-trained language models},
+  journal = {Nature Machine Intelligence},
+  volume  = {5},
+  pages   = {220--235},
+  year    = {2023},
+  doi     = {10.1038/s42256-023-00626-4},
+}
+
+@article{biderman2024,
+  author  = {Biderman, Dan and others},
+  title   = {{LoRA} Learns Less and Forgets Less},
+  journal = {Transactions on Machine Learning Research},
+  year    = {2024},
+  eprint  = {2405.09673},
+  archivePrefix = {arXiv},
+}
+
+@article{kirkpatrick2017,
+  author  = {Kirkpatrick, James and others},
+  title   = {Overcoming catastrophic forgetting in neural networks},
+  journal = {Proceedings of the National Academy of Sciences},
+  volume  = {114},
+  number  = {13},
+  pages   = {3521--3526},
+  year    = {2017},
+  doi     = {10.1073/pnas.1611835114},
+}
+
+@inproceedings{kohut2023,
+  author    = {Koh{\'u}t, Jan and Hradi{\v{s}}, Michal},
+  title     = {Finetuning Is a Surprisingly Effective Domain Adaptation Baseline in Handwriting Recognition},
+  booktitle = {Document Analysis and Recognition -- ICDAR 2023},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {14190},
+  pages     = {269--286},
+  year      = {2023},
+}
+
+@misc{chang2024,
+  author        = {Chang, Da and Li, Yu},
+  title         = {Mixed Text Recognition with Efficient Parameter Fine-Tuning and Transformer},
+  year          = {2024},
+  eprint        = {2404.12734},
+  archivePrefix = {arXiv},
+}
+
+@inproceedings{bhattacharyya2026,
+  author    = {Bhattacharyya, Shaon and Mondal, Ajoy and Jawahar, C. V.},
+  title     = {{IndicPage-OCR}: Robust Low-Resource Adaptation for Multi-Script {Indic} Handwritten Page Recognition},
+  booktitle = {Document Analysis Systems (DAS 2026)},
+  pages     = {317--333},
+  year      = {2026},
+  doi       = {10.1007/978-3-032-36207-0_19},
 }
 
 % --- 4.7 Linguistic resources ---
