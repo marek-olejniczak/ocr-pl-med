@@ -31,6 +31,9 @@ decyzją, a nie utrwaloną praktyką, jest to zaznaczone.
 | generator danych | *Generator vN* | generator v.N |
 | model bez dotrenowania | *zero-shot* | off-the-shelf, baseline (baseline zarezerwowany dla punktu odniesienia) |
 
+- Skróty rozwijamy tylko raz, przy pierwszym użyciu w pracy (*character error rate (CER)*);
+  dalej używamy samego skrótu, bez ponownego rozwijania.
+
 Tabelę uzupełniamy w miarę pojawiania się pojęć. Numeracja testsetów: `testset v1`,
 `testset v2`, … (mapowanie na katalogi `test/real/vX` w repo do potwierdzenia).
 
@@ -42,6 +45,9 @@ Konwencje w tej sekcji to nasza decyzja dla tego tematu.
 - Różnice mniejsze niż szum między ziarnami (~0.2 p.p.) opisujemy jako nierozstrzygnięte.
 - Rozróżniamy zbiór dev (decyzje) i testset (jednorazowy pomiar końcowy); nie mieszamy.
 - Separator dziesiętny: kropka. Tysiące: `\,` (np. 200\,000). Pakietu `siunitx` nie wymagamy.
+- Oznaczenia matematyczne są unikatowe w całej pracy: jeden symbol (z indeksami i dopiskami)
+  oznacza jedną rzecz. Spis symboli prowadzimy w `thesis/NOTATION.md`; przed wprowadzeniem
+  nowego symbolu sprawdzamy spis i dopisujemy go tam.
 
 ## 4. Struktura plików LaTeX
 - Jeden plik `.tex` na rozdział w `chapters/`; gdy rozdział przekracza ~500 linii,
@@ -60,8 +66,19 @@ Konwencje w tej sekcji to nasza decyzja dla tego tematu.
   Podpis opisuje, co widać, i podaje zbiór oraz metrykę. Przy rysunkach
   wieloczęściowych oznaczenia (**A**), (**B**) w podpisie; źródło cytowane,
   jeśli rysunek pochodzi z cudzej pracy.
-- Tabele: `booktabs`, bez pionowych linii, najlepszy wynik pogrubiony, jednostki
-  w nagłówku (rekomendacja, w pracach referencyjnych praktyka bywa różna).
+- Tabele: bez pionowych linii i bez linii górnej i dolnej (`\toprule`, `\bottomrule`);
+  zostaje tylko `\midrule` pod nagłówkiem i ewentualnie między grupami wierszy.
+  Jednostki w nagłówku.
+- Tabele wyników mają być czytelne bez szukania w tekście:
+  - najlepszy wynik w każdej kolumnie metryki pogrubiony;
+  - przy nazwie metryki strzałka, czy ją maksymalizujemy, czy minimalizujemy
+    (CER $\downarrow$, $F_1$ $\uparrow$);
+  - każda dodatkowa wartość (np. w nawiasach: przedział ufności, odchylenie, liczba linii)
+    jest wyjaśniona w podpisie;
+  - w tekście pod tabelą jedno-dwa zdania podsumowania: co z niej wynika.
+- Architektury ważniejszych modeli (dotrenowane, korektor, detektory) pokazujemy na
+  diagramie. Preferujemy czytelny diagram i krótszy tekst, który nie powtarza tego, co
+  widać na rysunku. Dopiero gdy diagram musi być uproszczony, opisujemy go dokładniej w tekście.
 - Tabele wyników eksportowane skryptami (np. do LaTeX) sprawdzamy pod kątem zgodności
   z konwencjami z pkt 3, zanim trafią do pracy.
 - Odwołania z tyldą: `Section~\ref{...}`, `Table~\ref{...}`. Bez `cleveref`/`\autoref`.
@@ -82,7 +99,13 @@ Konwencje w tej sekcji to nasza decyzja dla tego tematu.
   do commita i konfiguracji w repo.
 - Modele: szczegółowy opis dla dotrenowanych, jedno-dwa zdania dla pozostałych
   (zakres w `thesis/proposals/`).
+- W spisie modeli dla każdego modelu podajemy źródło wag w jednej konwencji, np.
+  *weights: model card / release file* albo *weights: from the publication*.
+- Rozdział 2 (*Background*) tylko wspomina metryki; ich definicje są w rozdziale 5.
 - Odwołania: „As shown in Section~\ref{...}”, nie „above/below”.
+- Odwołujemy się głównie do innych rozdziałów. Zakładamy, że praca jest czytana po kolei,
+  więc odwołania do wcześniejszych sekcji tego samego rozdziału zwykle są zbędne
+  (zasada miękka: zostawiamy je, gdy naprawdę pomagają).
 - Wstęp zawiera sekcje *Motivation*, *Problem statement*, *Division of work*
   i *Thesis structure*. *Division of work*: akapit lub lista na osobę (imię pogrubione,
   konkretne komponenty), osobno zadania wspólne.
