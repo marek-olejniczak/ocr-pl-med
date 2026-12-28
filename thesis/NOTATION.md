@@ -49,4 +49,3 @@ zdefiniowany. Wielkość liter i indeksy się liczą: `w` i `W` to różne symbo
 Symbole, które planujemy w sekcjach jeszcze nienapisanych (dopisujemy przed użyciem):
 
 - 6.3: hiperparametry dostrajania Surya z LoRA (rank $r$ i $\alpha$ jak w 2.5).
-- 5.4.2: bootstrap po grupach (liczba powtórzeń, poziom ufności).

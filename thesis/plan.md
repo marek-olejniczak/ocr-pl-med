@@ -54,7 +54,7 @@ poprawiamy oba miejsca.
 | 5.1 Text recognition metrics | Marek | OCR metrics (CER, WER, exact and near-perfect match, edit distance), normalization, per-line vs. per-source aggregation. |
 | 5.2 Line detection metrics | Michał | mAP, IoU, split/merge rates, calibration; coverage vs. 1:1 matching. |
 | 5.3 End-to-end evaluation | Michał | Page-level ground truth, document-level metrics, detection-recognition interplay. |
-| 5.4 Statistical methodology | Tomasz (5.4.1); Marek (5.4.2) | 5.4.1 Line-level comparisons (Tomasz): paired bootstrap over lines, confidence intervals, seed noise, ablation design. 5.4.2 Group-level comparisons and significance tests (Marek): paired bootstrap over groups (notebook, author), permutation test, sign test. |
+| 5.4 Statistical methodology | Tomasz; Marek (last paragraph) | Paired bootstrap over lines, confidence intervals, seed noise, ablation design (Tomasz). Bootstrap over whole groups of lines, one paragraph (Marek). |
 | 5.5 Reproducibility and infrastructure | Michał (5.5.1); Marek (5.5.2) | 5.5.1 Line detection benchmark (Michał); 5.5.2 Text recognition benchmark (Marek): containerized model services, automated runner, saved outputs. Containers, experiment tracking, hardware constraints, pitfalls such as synthetic validation loss vs. real CER. (?) Data versioning (DVC): in detail or only mentioned; if in detail, Jakub, Tomasz and Michał contribute parts. |
 | **6. Models and methods** | | |
 | 6.1 Zero-shot models | Marek | Models grouped by architecture; short descriptions. |
@@ -100,7 +100,7 @@ oraz w README modułów (`benchmark/`, `line_benchmark/`, `e2e_benchmark/`, `app
 - Dane syntetyczne w przeglądzie, kroje pisma, generator formularzy i generator linii (v1–v5).
 - Ablacje danych, zbiór kontrolny odporności.
 - (opt.) Część o wielu treningach w eksperymentach z fine-tuningu, część analizy pomyłek po wersjach generatora.
-- Statystyka porównań (5.4.1): bootstrap parowany po liniach, przedziały ufności, szum ziaren, plan ablacji.
+- Statystyka porównań (5.4): bootstrap parowany po liniach, przedziały ufności, szum ziaren, plan ablacji.
 
 **Jakub**
 - Przegląd zbiorów i systemów pokrewnych, wymagania (3.1), dane rzeczywiste, narzędzie do etykietowania, DVC.
@@ -118,7 +118,7 @@ podsumowanie, dodatki, krój pisma (pismo zebrał cały zespół).
 - **Detektory:** sekcje o detektorach (6.2, 7.2) i metrykach detekcji (5.2) w całości Michała. Wczesne porównanie detektorów (CRAFT, heurystyka) pomijamy.
 - **Analiza błędów (7.5):** Marek, opcjonalnie część Tomasza. Błędy kadrowania pomijamy.
 - **LoRA:** opis (2.5, 6.3) pisze Marek. Tomasz opcjonalnie dopisuje w 7.3 część o treningach, które uruchamiał.
-- **Statystyka (5.4):** dwa podrozdziały: 5.4.1 Tomasz (bootstrap parowany po liniach, przedziały ufności, szum ziaren, plan ablacji) i 5.4.2 Marek (bootstrap po grupach, test permutacyjny, test znaków).
+- **Statystyka (5.4):** bez podrozdziałów. Tomasz: bootstrap parowany po liniach, przedziały ufności, szum ziaren, plan ablacji. Marek: jeden akapit o bootstrapie po grupach linii (bez osobnych testów istotności).
 - **Aplikacja (rozdz. 8):** w całości Jakub (Linia).
 - **Zbiory testowe (4.2):** Jakub (v1.2, v1.3) i Michał (układ i podział).
 - **DVC (4.1, 5.5):** (?) do ustalenia, czy opisujemy szczegółowo; jeśli tak, Jakub (migracja i wersjonowanie), Tomasz (publikacja zbiorów, pliki powyżej 1 GiB), Michał (układ `train/`/`test/`).
