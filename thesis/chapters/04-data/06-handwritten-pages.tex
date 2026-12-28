@@ -1,8 +1,50 @@
 % OWNER: Michał
 % SCOPE: Handwritten full-page data mixed with documents for detection training.
-% SRC: (paths or commits of the results described here)
+% SRC: line_benchmark/data_prep/converters/hw_lines_to_yolo.py (commit 989df58), line_benchmark/orchestrator/experiments_hw.yaml, line_benchmark/dataset/handwritten_lines.dvc
 
 \section{Handwritten page data}
 \label{sec:data-handwritten-pages}
 
-% TODO(Michał): write this section.
+Detectors trained only on synthetic forms split long handwritten lines into several boxes.
+On the development notes, YOLOv8n split 33\% of the lines and reached an $F_1$ of 0.449.
+The forms contain mostly short entries in form fields, so long lines of running handwriting were almost missing from the training data.
+We therefore added pages that consist of handwriting only.
+
+\paragraph{Source data.}
+We used full handwritten pages with line boxes from two public datasets, 3086 pages and 41\,714 lines in total.
+The IAM database~\cite{marti2002} gave 1539 pages of English text (13\,353 lines).
+BN-HTRd~\cite{rahman2023bnhtrd} gave 1547 pages of Bengali documents.
+In 769 of them the line boxes were annotated by hand (14\,066 lines), and in the remaining 778 they were generated automatically by the authors of the dataset (14\,295 lines).
+% TODO(Michał): link do formatowania do coco
+The language does not matter for line detection.
+What matters is that both datasets contain long lines of running handwriting, often uneven and close to each other, which is what our notes look like.
+
+We split the pages by source document, not by page.
+IAM contains several variants of the same form, and BN-HTRd several pages of the same document.
+If such pages ended up in both training and validation, the validation result would be too optimistic.
+This gave 2731 training and 355 validation pages.
+
+\paragraph{Augmentation.}
+The source pages are clean scans with dark ink on white paper, while our notes are often written on dotted, lined or squared paper in coloured ink, and the patient cards have black bars over personal data.
+Each training page was therefore saved once more as an augmented copy, with:
+\begin{itemize}
+  \item ruled or squared paper (probability 0.15),
+  \item blue ink (0.3),
+  \item black bars next to the lines, like the anonymised patient cards (0.4),
+  \item a scan effect: grayscale, photocopy or slight blur, followed by JPEG compression (0.6).
+\end{itemize}
+These operations change only the pixels, so the line boxes stay valid.
+Rotation of up to 2 degrees was applied during training.
+
+\paragraph{Training mix.}
+Training only on handwritten pages could make the model forget the printed forms.
+We therefore mixed the handwritten pages with the same subsample of synthetic forms that we used for hyperparameter optimization, in roughly equal proportions.
+The training set had 2731 handwritten pages, 2731 augmented copies and 4300 synthetic pages, and the validation set 355 handwritten and 603 synthetic pages.
+
+We fine-tuned YOLOv8n from the second run on this mix for 15 epochs, with a learning rate of 0.0002 and one epoch of warmup.
+On the development notes, the share of split lines dropped from 33\% to 14\%, and $F_1$ rose from 0.449 to 0.594.
+To check that the model did not forget the forms, we evaluated it again on the synthetic test set, where its $F_1$ stayed the same (0.858 compared with 0.860).
+Later, we applied the same recipe to RT-DETR-L.
+
+We also tried a second variant with two more augmentations: dotted paper and wider gaps between words.
+It gave no further gain (an $F_1$ of 0.601 compared with 0.594 on the development notes), so we kept the first one.

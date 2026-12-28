@@ -37,7 +37,7 @@ Calligraphr turned every scan into a separate font file.
 The first 9 fonts, together with the 6 public ones, formed the first set of 15 fonts. 
 
 \paragraph{Extending the font set.}
-The first adapter, trained on data from Generator v1 (Section~\ref{sec:data-synthetic-ocr-data}), regularly confused similar letters, most often ``k'' with ``h''.
+The first adapter, trained on data from Generator v1, the first version of our line generator (Section~\ref{sec:data-synthetic-ocr-data}), regularly confused similar letters, most often ``k'' with ``h''.
 We suspected that 15 fonts were not varied enough, so the model had not seen enough ways of writing the same letter. 
 To add more variety, we went back to Google Fonts and checked 53 more fonts. We selected 20 of them, which matched the criteria defined earlier. 
 This gave 26 public fonts and 35 fonts in total.
@@ -50,7 +50,7 @@ After each round of training we drew conclusions and adjusted the generator. The
 Table~\ref{tab:font-sets} shows the fonts used by each version of the line generator (Section~\ref{sec:data-synthetic-ocr-data}). 
 Generators v2 and v3 used the extended set of public fonts with the first 9 collected ones.
 Generator v4 was a study in which only the 50 fonts built from handwriting were used, with no public fonts at all.
-Generator v5 combined both groups. Public fonts writing 20\% of the lines and the collected fonts writing the rest.
+Generator v5 combined both groups, with the public fonts writing 20\% of the lines and the collected fonts writing the rest.
 The reasons for these changes and their effect on the results are described in Section~\ref{sec:experiments-data-ablations}.
 The form generator (Section~\ref{sec:data-synthetic-detection-data}) used the same 15 fonts as Generator v1.
 

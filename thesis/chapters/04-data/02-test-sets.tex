@@ -1,4 +1,4 @@
-% OWNER: Jakub & Michał
+% OWNER: Jakub
 % SCOPE: How testset vX were built and labeled, train/test layout, splitting per page.
 % SCOPE: Naming of dev set vs. testsets: see plan.md.
 % SRC: (paths or commits of the results described here)
@@ -8,15 +8,60 @@
 
 % TODO(Jakub): write this section.
 
-[TODO - Jakub]
 
-\begin{itemize}
-  \item \textbf{Goal.} Explain how the real test sets were built, so that results can be reproduced and compared.
-  \item \textbf{Working versions v1 to v1.3.} These were working versions used while we corrected the annotations. We describe them briefly.
-  \item \textbf{Final version (testset v2).} The set used for final reporting: 165 pages of notes and patient cards, all used for testing.
-  \item \textbf{What was left out of v2.} Photos of a grid notebook labeled word by word, and patient-card forms already seen in training.
-  \item \textbf{Special label tags.} Non-text items (bars, signatures, figures) are marked as ignored. Real lines with unknown text and illegible fragments are kept for detection but not used for OCR scoring.
-  \item \textbf{Comparison table.} One row per version: pages, lines, changed pages, splits, and Git and DVC identifiers, all from the manifests. Working versions are marked as such.
-  \item \textbf{Role of each version.} Working versions served development and correction. Only v2 is used for final numbers. Older results that used earlier versions are labeled with the version they used.
-  \item \textbf{Layout and split.} Layout of the \texttt{train/} and \texttt{test/} folders, the page-level split, and the safeguards against leakage between training and test data. The data used for the auxiliary TrOCR are kept apart from the final evaluation.
-\end{itemize}
+While we were working on the project, we kept labeling new pages and correcting the old ones. For this reason, there are several versions of our real test set. We kept all of them, so that a result obtained on an older version can still be reproduced. They are compared in Table~\ref{tab:testset-versions}.
+
+\paragraph{Working versions.}
+The first version, v1, has 114 pages and 2\,160 lines of anatomy notes. We split it by page into a development part with 76 pages and a test part with 38 pages. In version v1.1 we corrected 36 of these pages: we added, removed and redrew rectangles and fixed the transcriptions (Figure~\ref{fig:testset-correction}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/quality_v1_v11.png}
+  \caption{A fragment of one page in version v1 (left) and v1.1 (right). In v1.1 the missing rectangles were added.}
+  \label{fig:testset-correction}
+\end{figure}
+
+In version v1.2 we added 80 new pages: 47 pages of patient cards, 32 pages of two new sets of notes and one page with an eye prescription. All of them went to the development part, so the test part had the same pages as before. We also changed the rectangles on 69 of the older pages. In version v1.3 we corrected 22 of the new pages.
+
+\paragraph{Files of a version.}
+Every version consists of a list of pages, a table with one row for every line, the same labels in the COCO format~\cite{lin2014} for the line detectors and the cropped lines for text recognition.
+
+\paragraph{Final version.}
+The final results are reported on testset v2, in which all pages are test pages. It has 108 pages of notes from v1, 30 pages of notes from the two new sets and 27 pages of patient cards. There are 4\,020 rectangles in total, and 3\,728 lines are used to evaluate text recognition. The rest are unreadable or are not lines of text (Section~\ref{sec:data-rules}). The patient cards in v2 are labeled completely, together with the printed text of the form. On the pages of notes we marked printed figures and tables with the tag \texttt{\#ignore}, so a detector is not punished for finding something there.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Versions of the real test set. Versions v1 to v1.3 were working versions.}
+  \label{tab:testset-versions}
+  \begin{tabular}{@{}lrrlrll@{}}
+    \textbf{Version} & \textbf{Pages} & \textbf{Lines} & \textbf{Change} & \textbf{Test / dev} & \textbf{Git} & \textbf{DVC} \\
+    \midrule
+    v1 & 114 & 2\,160 & first version & 38 / 76 & \texttt{55d3c76} & \texttt{63a9a14c} \\
+    v1.1 & 114 & 2\,278 & 36 pages corrected & 38 / 76 & \texttt{eae64e1} & \texttt{b66822a4} \\
+    v1.2 & 194 & 2\,972 & 80 added, 69 corrected & 38 / 156 & \texttt{6f2022a} & \texttt{29f15708} \\
+    v1.3 & 194 & 2\,894 & 22 pages corrected & 38 / 156 & \texttt{0ab7634} & \texttt{3e1e7605} \\
+    v2 & 165 & 4\,020 & final version & 165 / 0 & \texttt{663ddf0} & \texttt{2f3f62f2} \\
+  \end{tabular}
+\end{table}
+
+\paragraph{Role of each version.}
+We used the working versions during development, to see where the models make mistakes and to check our labels. Only testset v2 is used for the final numbers, and results from older versions are always marked with their version.
+
+\paragraph{Layout and split.}
+The dataset has two main folders. In \texttt{train/} there is only synthetic data: filled medical forms for line detection and images of single lines for text recognition. All real pages are in \texttt{test/}, next to the synthetic test set which we use to check how the models cope with distorted images. In this way, the real pages cannot get into the training data taken from \texttt{train/}. In the working versions, the development and the test part were divided by whole pages, so lines from one page were never on both sides.
+
+\paragraph{Split of the synthetic forms.}
+The synthetic forms were generated as 328 variants of each of 61 template pages.
+Variants of one template share the layout and most of the printed text, so a random split by page would put almost the same page into training and test.
+We therefore split by template: 43 templates for training (14\,104 pages), 9 for validation and 9 for test (2952 pages each).
+As a result, the synthetic test set measures how a model handles layouts it has never seen.
+
+\paragraph{Leakage safeguards.}
+Two more rules protect the test results.
+First, eight pages of patient cards were left out of testset v2, because their printed form was also used as a template of the synthetic training data.
+Otherwise the detector would be tested on a layout it had already learned.
+Second, the handwritten pages added for fine-tuning were split by source document, not by page (Section~\ref{sec:data-handwritten-pages}).
+
+Testset v2 is not fully independent of development, because it contains the pages of the working versions on which we made our decisions.
+We discuss this in Section~\ref{sec:eval-reproducibility}.

@@ -7,8 +7,7 @@
 \section{Real data and annotation}
 \label{sec:data-real-data-and-annotation}
 
-% TODO(Jakub): write this section. jedziesz jakub wierze w ciebie
-[TODO - Jakub]
+% TODO(Jakub): write this section.
 
 \subsection{Why we need real data}
 \label{sec:data-why-real}
@@ -20,22 +19,66 @@ The problem with synthetic handwriting is simple: it only imitates the way real 
 \subsection{Sources}
 \label{sec:data-sources}
 
-Our data come in two kinds.
+Our data come in two kinds (Figure~\ref{fig:data-examples}). Table~\ref{tab:data-sources} shows how much of each kind there is in the final version of our real test set.
 
 \paragraph{Anatomy notes.}
 The first kind are handwritten notes from anatomy classes, written by medical students.
-A small part of them was written on paper and scanned, but most were written on a tablet.
+A small part of them was written on paper and photographed, but most were written on a tablet.
 We collected the notes from 5 people, with their consent.
+The notes cover different parts of anatomy, for example bones, muscles, the heart, the pelvis and the facial nerve.
+On average, one page of notes has about 20 marked regions.
 
 \paragraph{Patient cards.}
 The second kind are anonymized patient cards.
 These are printed and scanned forms, filled in by hand with data about the patient.
+The personal data on them are covered with black bars.
+The cards in the test set use two different forms.
+A card page has much more text than a page of notes, about 47 regions, because the printed text of the form is labeled as well.
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[b]{0.30\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/data_note_page.png}\\[4pt]
+    \small (a) Anatomy notes
+  \end{minipage}\hfill
+  \begin{minipage}[b]{0.67\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/data_card_table.png}\\[4pt]
+    \small (b) Patient card
+  \end{minipage}
+  \caption{The two kinds of our data. (a) A page of handwritten anatomy notes. (b) A fragment of a patient card, a printed form filled in by hand. Personal data and dates are covered with black bars.}
+  \label{fig:data-examples}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{Real data in the final test set (v2). Not every box is used to score text recognition.}
+  \label{tab:data-sources}
+  \begin{tabular}{@{}lrrr@{}}
+    \textbf{Source} & \textbf{Pages} & \textbf{Boxes} & \textbf{Lines for OCR} \\
+    \midrule
+    anatomy notes & 138 & 2\,746 & 2\,543 \\
+    patient cards & 27 & 1\,274 & 1\,185 \\
+    \midrule
+    total & 165 & 4\,020 & 3\,728 \\
+  \end{tabular}
+\end{table}
 
 \subsection{Why the data are hard}
 \label{sec:data-hard}
 
 Our data are difficult for several reasons.
-Figure~\ref{fig:data-hard-crops} shows examples of each. % TODO(Jakub): figura z cropami
+Figure~\ref{fig:data-hard-crops} shows examples of some of them.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/data_hard_overlap.jpg}\\[4pt]
+  \includegraphics[width=\linewidth]{figures/data_hard_overlap2.jpg}\\[4pt]
+  \includegraphics[width=0.75\linewidth]{figures/data_hard_arrows.jpg}
+  \caption{Line crops from our anatomy notes. The first two also contain parts of the neighboring lines. In the third one there is an arrow, abbreviations, and the last word did not fit in the line.}
+  \label{fig:data-hard-crops}
+\end{figure}
 
 \paragraph{Differences in handwriting.}
 Every person writes differently, so the same letter can look very different in two people's notes.
@@ -44,21 +87,25 @@ Such a letter can be recognized only from its context, not from its shape.
 Our notes come from 5 people, so they show only a part of the possible handwriting styles.
 
 \paragraph{Polish letters.}
-The letter ``ę'' is often written almost the same as ``e'', and ``ś'' often does not differ from ``s''.
+The letter ``ą'' is often written almost the same as ``a'', ``ę'' as ``e'', and ``ś'' often does not differ from ``s''.
 In Polish this changes the meaning of a word.
 For example, ``ja'' (I) and ``ją'' (her) are two different words.
 
 \paragraph{Medical language.}
-Latin words are often written right next to their Polish equivalents. % TODO(Jakub): przykład
-This means that one line contains words from two languages.
-Latin words do not appear in an ordinary Polish dictionary, so they are much harder to decipher.
+Latin words are often written right next to their Polish equivalents.
+One example from our notes is the line ``M. naprężacz powięzi szerokiej tensor fasciae latae''.
+There are also English names, such as ``Otwór zasłoniony obturator foramen''.
+This means that one line contains words from more than one language.
+These words do not appear in an ordinary Polish dictionary, so they are much harder to decipher.
 
 \paragraph{Page layout.}
 The layout of the pages is never the same.
 Text is often written at an angle, next to drawings and arrows, and most of the time it cannot be split into even lines.
 As a result, a line of text is not a regular rectangle, and it is difficult to define its boundaries when selecting it.
-Lines of text are also close to each other, so a crop of one line often contains pieces of the neighboring lines. % TODO(Jakub): przykład
+Lines of text are also close to each other, so a crop of one line often contains pieces of the neighboring lines.
+In the notes from our test set, more than half of the boxes overlap another box by more than a tenth of their height.
 We describe how we handled this during annotation in Section~\ref{sec:data-rules}.
+
 
 \subsection{Labeling tool}
 \label{sec:annotation-tool}
@@ -102,10 +149,9 @@ For the user's convenience, the page image can be zoomed in, zoomed out and move
   \centering
   \caption{Keyboard shortcuts and mouse actions in the labeling tool.}
   \label{tab:labeler-shortcuts}
-  \begin{tabular}{ll}
-    \hline
+  \begin{tabular}{@{}ll@{}}
     \textbf{Shortcut} & \textbf{Action} \\
-    \hline
+    \midrule
     \texttt{Ctrl+S} & save the page \\
     \texttt{Ctrl+Z} & undo the last change \\
     \texttt{R} / \texttt{Shift+R} & rotate the page by $90^{\circ}$ clockwise / counterclockwise \\
@@ -115,12 +161,11 @@ For the user's convenience, the page image can be zoomed in, zoomed out and move
     \texttt{+} / \texttt{-} & zoom in / zoom out \\
     \texttt{0} & fit the page to the window \\
     \texttt{Enter} / \texttt{Esc} & confirm / cancel the transcription \\
-    \hline
+    \midrule
     double click & open a line for correction \\
     right click & delete the rectangle under the cursor \\
     mouse wheel & zoom in / zoom out \\
     \texttt{Ctrl} + drag, middle button & move the view \\
-    \hline
   \end{tabular}
 \end{table}
 
@@ -131,47 +176,71 @@ After a page is saved, the tool creates three types of data: the page image, ind
   \item the transcription,
   \item the coordinates of the rectangle (\texttt{x\_min}, \texttt{y\_min}, \texttt{x\_max}, \texttt{y\_max}),
   \item the file name of the line crop,
-  \item the origin of the label (the \texttt{source} field, Section~\ref{sec:provenance}).
+  \item the origin of the label (the \texttt{source} field).
 \end{itemize}
-Saving a page again updates its rows in the file without affecting the data associated with other pages. Thanks to that, there is no need to correct all pages at once. Changes can be made one page at a time.
+Saving a page again updates its rows in the file without affecting the data associated with other pages. Thanks to that, there is no need to correct all pages at once. Changes can be made one page at a time. Every page has its own folder in the dataset, which contains the page image and the crops of its lines. The crops are numbered one after another (\texttt{line1.jpg}, \texttt{line2.jpg} and so on). When a page that was saved before is opened again, its rectangles and transcriptions are loaded back from the CSV file, so they can be corrected at any time. The same files are later used for training. A separate script reads \texttt{annotations.csv}, skips the lines that have no text or no usable crop and prepares a list of line images with their transcriptions. This list is then used to fine-tune our TrOCR model for labeling (Section~\ref{sec:models-fine-tuned-recognizers}).
 
 \subsection{Annotation rules}
 \label{sec:data-rules}
 
-The annotation rules were simple, but had to be followed carefully to keep the data consistent. One box per physical line. The transcription copies the visible text and does not correct it. Unreadable parts are marked separately.
+The annotation rules were simple, but had to be followed carefully to keep the data consistent. Every physical line of text gets its own box, and the box has to contain the whole letters, together with the Polish diacritics and the parts that stick out above or below the line. The transcription copies the visible text and does not correct it. When we could not read a fragment, we did not try to guess what it says.
+In the working versions such places were marked with tags such as \texttt{[NIECZYTELNE]} (``illegible'') or \texttt{[BLANK]}.
+In testset v2 we replaced them with three tags:
+\begin{itemize}
+  \item \texttt{\#ignore}: the box is not a line of text, for example a black bar over personal data, a signature or a printed figure.
+    It is not used as ground truth, and a detector is not punished for finding it.
+  \item \texttt{\#unreadable}: the box is a real line, but its text cannot be read.
+    It counts for line detection, but not for text recognition.
+  \item \texttt{[?]}: an illegible fragment inside an otherwise readable line.
+    The line counts for line detection, but not for text recognition.
+\end{itemize}
+When we measure how well the text is recognized, we leave out the lines with these tags, as we have no correct answer to compare with (Section~\ref{sec:data-test-sets}).
 
 
-\subsection{Model assistance.}
+\subsection{Model assistance}
 \label{sec:model-assistance}
 
-As we started annotating the documents, it became very clear that the process was quite slow. Every line had to be marked by hand, and its text has to be entered manually. This approach would require too much time to produce a dataset of the size we wanted to have. This made it necessary to find a more efficient way of working. To achieve that we extended our tool to generate suggestions automatically. The rules are simple: The model automatically detects lines of text and transcripts them. Then, the user checked them manually, line by line. They can approve each suggestion, edit it before accepting it, or reject it.
+As we started annotating the documents, it became very clear that the process was quite slow. Every line had to be marked by hand, and its text had to be entered manually. This approach would require too much time to produce a dataset of the size we wanted to have. For this reason, we extended our tool to generate suggestions automatically.
 
-\paragraph{Przebieg.}
-Propozycje uruchamia się przyciskiem \emph{Auto} lub klawiszem \texttt{A}. Najpierw detektor znajduje na stronie prostokąty linii, a następnie każda wycięta linia trafia do modelu rozpoznającego tekst. Przetwarzanie odbywa się w tle, a postęp jest widoczny na pasku, z którego można je w każdej chwili przerwać. Przycisk \emph{Auto wszystkie} uruchamia ten sam proces dla wszystkich wczytanych stron, a w tym czasie można oznaczać inne strony.
+\paragraph{Using the suggestions.}
+We added two buttons for this. The first one is called \emph{Auto} and it works on the page that is currently open (the \texttt{A} key does the same thing). After clicking it, our detector goes through the page and puts a rectangle on every line that it is able to find. Each of these rectangles is then cut out of the image and sent to the recognition model, which gives us its guess of what is written there. This happens in the background, and we can stop it at any moment using the progress bar. The second button, \emph{Auto wszystkie} (``auto all''), does the same for all the pages that have been loaded.
 
-\paragraph{Weryfikacja propozycji.}
-Propozycje modelu są rysowane przerywaną linią, dzięki czemu odróżniają się od etykiet sprawdzonych przez człowieka. Podwójne kliknięcie otwiera propozycję w pasku \emph{Weryfikacja}. Anotator może:
+
+\paragraph{Checking the suggestions.}
+A suggestion is not a label yet, and we wanted this to be visible on the screen. For this reason the model's rectangles have a dashed border until a person checks them. To check one, we double click it and its text shows up in the \emph{Weryfikacja} (``verification'') bar. When the model got the line right, we only have to confirm it, and when it did not, we correct the text and save it. There can also be something wrong with the rectangle and not with the text. For example, the detector can mark a place where there is no line at all, and such a rectangle we simply delete. It can also cut off a part of a line, and then we have to change the size of the rectangle. After that the model reads the new area once again, and its new suggestion still has to be approved. It is also possible to approve everything that is left on a page with one button, but this should only be done after looking through the whole page.
+(Figure~\ref{fig:labeler-suggestions})
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\linewidth]{figures/labeler_suggestions.png}
+  \caption{Checking the suggestions. Rectangles with a dashed border have not been approved yet. The text of the selected one is shown in the verification bar at the bottom.}
+  \label{fig:labeler-suggestions}
+\end{figure}
+\paragraph{Models.}
+At the beginning we did not have any models of our own, so we used ready-made ones: CRAFT~\cite{baek2019} and Surya~\cite{paruchuri2025} for detecting lines and TrOCR~\cite{li2023} for reading them. Later, when our team trained its own models, we moved the tool to those. Currently the default detector is our YOLO model~\cite{jocher2023} (Section~\ref{sec:models-line-detectors}). For reading the text we can use Surya with a LoRA~\cite{hu2022} adapter that our team trained or TrOCR fine-tuned on our notes (both in Section~\ref{sec:models-fine-tuned-recognizers}). We tried a general vision-language model as well, \texttt{qwen3-vl:8b}, but it needed about 11 seconds for one line and often gave back an empty answer, because it used up its whole answer limit on ``thinking'', so we stopped using it.
+
+\paragraph{Where the labels come from.}
+When a page is saved, the tool also writes down for every line where its label came from: whether a person typed it, or whether it was a suggestion of the model, and if so, whether we changed its text. We added this quite late, when a large part of the data was already labeled, and those older lines were marked as manual by default. Because of this, we cannot use this field to say how often the suggestions were accepted.
+
+\paragraph{Trusting the suggestions too much.}
+There is one problem with working like this that we have to mention. When there are a lot of lines to check, we can easily approve a suggestion only because it seems to make sense, without reading the handwriting word by word. If the model was wrong there, its mistake is now saved in our data as the correct text. Later this matters when we test the models. The same model that made the suggestion would be marked as right on that line, so its score would come out higher than it should. What we did about it is quite simple. A suggestion keeps its dashed border for as long as nobody has approved it, and we did not save any line before a person looked at it. We cannot say that this removes the risk completely. We write more about it in Section~\ref{sec:experiments-limitations}. 
+
+\subsection{Quality control and versioning}
+\label{sec:data-versioning}
+
+\paragraph{Checking the labels.}
+The first version of the labels was not free of mistakes, so we checked them again, in several rounds. In every round we looked for the following problems:
 \begin{itemize}
-  \item zatwierdzić tekst bez zmian,
-  \item poprawić tekst i zapisać poprawkę,
-  \item usunąć błędny prostokąt,
-  \item poprawić rozmiar prostokąta.
+  \item a transcription that does not match the text in the line crop,
+  \item a line without a rectangle,
+  \item the same line marked twice,
+  \item a rectangle that cuts off parts of letters.
 \end{itemize}
-Po zmianie rozmiaru prostokąta model ponownie odczytuje jego zawartość, a wynik znów jest traktowany jako propozycja wymagająca zatwierdzenia. Narzędzie ma też przycisk zatwierdzający wszystkie pozostałe propozycje na stronie naraz. Przeznaczony jest on wyłącznie do użycia po obejrzeniu całej strony.
+The pages with mistakes were written down in a list, and then we corrected them one by one in our labeling tool. Two of these rounds were released as new versions of the real dataset, the first one with changes on 36 pages and the second one with changes on 22 pages (Section~\ref{sec:data-test-sets}).
 
-\paragraph{Modele.}
-W pierwszej fazie prac korzystaliśmy z gotowych modeli: detektorów CRAFT i Surya oraz modelu TrOCR. Gdy zespół wytrenował własne modele, narzędzie przeszło na nie. Obecnie domyślnym detektorem jest model YOLO wytrenowany przez zespół (Sekcja~\ref{sec:detectors}), uruchamiany z progiem pewności 0{,}25, progiem NMS 0{,}45 i rozmiarem wejścia 512 pikseli, na obrazie po wstępnym przetworzeniu. Jeśli detektor jest niedostępny lub nie znajdzie żadnej linii, narzędzie po kolei próbuje następnych metod: Surya, CRAFT i prostej heurystyki morfologicznej.
+\paragraph{Versioning with DVC.}
+At first, we stored the dataset in Git, in the same repository as the code. However, our data consist mostly of images, and Git is not designed to store so many files of this kind. For this reason, we moved the dataset to DVC~\cite{dvc} (Data Version Control).
 
-Do rozpoznawania tekstu można wybrać jeden z kilku modeli:
-\begin{itemize}
-  \item Surya z adapterem LoRA wytrenowanym przez zespół (Sekcja~\ref{sec:finetuned}); działa jako osobny proces we własnym środowisku Pythona, ponieważ wymaga innych wersji bibliotek niż reszta narzędzia,
-  \item model TrOCR dostrojony na naszych notatkach (Sekcja~\ref{sec:results-trocr}),
-  \item ogólny model wizyjno-językowy uruchamiany lokalnie przez Ollamę (\texttt{qwen3-vl:8b}); okazał się jednak zbyt wolny i często zwracał pustą odpowiedź, dlatego z niego zrezygnowaliśmy.
-\end{itemize}
-Detektor i model rozpoznający wybiera się zmiennymi środowiskowymi (\texttt{HTR\_DETECTOR}, \texttt{HTR\_BACKEND}). Dzięki temu modele można wymieniać bez zmian w kodzie narzędzia.
+When DVC is used, the Git repository contains only one small file for the whole dataset, called \texttt{dataset.dvc}. In this file there is a hash of the dataset folder, its size and the number of files. The images and labels themselves are stored on DagsHub~\cite{dagshub}. If we correct even one transcription and add this change to DVC, the hash is different. Thanks to that, each version of the dataset can be identified, and we can return to an older one by choosing the right commit and downloading the files that belong to it. The login details for DagsHub are saved in a local DVC configuration file, which is not part of the repository.
 
-\paragraph{Pochodzenie etykiet.}
-Każda linia ma zapisane, czy pochodzi od człowieka, czy od modelu, oraz czy propozycja została zatwierdzona bez zmian lub poprawiona. Opisujemy to w Sekcji~\ref{sec:provenance}.
-
-\paragraph{Ryzyko podpowiedzi.}
-Podpowiedzi przyspieszają pracę, ale niosą ryzyko: anotator może przyjąć błędną propozycję, zwłaszcza gdy wygląda wiarygodnie. Etykiety tworzone z pomocą modelu mogą się wtedy upodobnić do jego wyników, co zawyżyłoby późniejszą ocenę tego modelu. Dlatego propozycje są wyraźnie oznaczone do czasu sprawdzenia, a każdą linię przed zapisem oglądał człowiek. Ograniczenia tego podejścia omawiamy w Sekcji~\ref{sec:limitations-annotation}. Wyniki krótkiego testu podpowiedzi na trzech stronach przedstawiamy w Sekcji~\ref{sec:suggestions-case-study}.
+\paragraph{Updating the dataset.}
+Every update of the data consists of the same steps: adding the changes to DVC, sending the files to DagsHub and committing the new \texttt{dataset.dvc} file. In order not to do this by hand each time, we wrote a short script that runs all of them. At the time of writing, the dataset, together with our synthetic sets, contains 13\,463 files, which take up about 60 GB.

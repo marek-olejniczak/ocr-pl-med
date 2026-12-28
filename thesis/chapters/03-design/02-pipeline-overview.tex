@@ -1,9 +1,83 @@
 % OWNER: Michał
 % SCOPE: Preprocessing, line detection, line recognition, post-processing; interfaces
 % SCOPE: between stages.
-% SRC: (paths or commits of the results described here)
+% SRC: branch linia-rewrite: linia/backend/imaging/{preprocess,crops,pdf}.py, services/{processing,lines,stages}.py, docker/models.yaml
 
 \section{Pipeline overview}
 \label{sec:design-pipeline-overview}
 
-% TODO(Michał): write this section.
+Our system turns an image of a handwritten page into text in four stages: preprocessing, line detection, line recognition and post-processing (Figure~\ref{fig:pipeline}).
+Each stage is a separate component with a simple input and output.
+Thanks to this, a model in one stage can be replaced without changing the others.
+
+\begin{figure}[htbp]
+  \centering
+  \definecolor{ours}{HTML}{E67800}
+  \begin{tikzpicture}[
+      font=\small,
+      node distance=6mm and 5mm,
+      box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=12mm, minimum width=25mm, inner sep=3pt},
+      ours/.style={box, fill=ours!18},
+      opt/.style={ours, dashed},
+      arr/.style={-{Stealth[length=2mm]}, draw=black!70},
+    ]
+    \newcommand{\sub}[1]{{\scriptsize\color{black!65}#1}}
+    \node[box] (in) {Page\\[-1pt]\sub{image or PDF}};
+    \node[ours, right=of in] (geo) {Geometric\\preprocessing\\[-1pt]\sub{deskew}};
+    \node[opt, right=of geo] (photo) {Photometric\\preprocessing\\[-1pt]\sub{contrast, ink}};
+    \node[ours, right=of photo] (det) {Line\\detection\\[-1pt]\sub{boxes}};
+    \node[ours, below=14mm of det] (crop) {Line crops\\[-1pt]\sub{reading order}};
+    \node[ours, left=of crop] (ocr) {Line\\recognition\\[-1pt]\sub{text per line}};
+    \node[opt, left=of ocr] (post) {Post-\\processing\\[-1pt]\sub{optional}};
+    \node[box, left=of post] (out) {Text\\[-1pt]\sub{lines in order}};
+
+    \draw[arr] (in) -- (geo);
+    \draw[arr] (geo) -- (photo);
+    \draw[arr] (photo) -- (det);
+    \draw[arr, dashed] (geo.north) -- ++(0,4mm) -| node[pos=0.25, above, font=\scriptsize] {without photometric step} (det.north);
+    \draw[arr] ([xshift=5mm]det.south) -- ([xshift=5mm]crop.north);
+    \draw[arr, dashed] (geo.south) -- ++(0,-7mm) -| node[pos=0.25, above, font=\scriptsize] {deskewed page} ([xshift=-7mm]crop.north);
+    \draw[arr] (crop) -- (ocr);
+    \draw[arr] (ocr) -- (post);
+    \draw[arr] (post) -- (out);
+  \end{tikzpicture}
+  \caption{Stages of the pipeline. The line crops are always cut from the page after the geometric step only, even when the detector receives the page after the photometric step. Dashed boxes mark optional stages.}
+  \label{fig:pipeline}
+\end{figure}
+
+\paragraph{Input.}
+The input is a single image or a PDF file.
+A PDF is converted into one image per page, at 200 DPI.
+If a PDF page already has a text layer, its text is read directly and the remaining stages are skipped.
+Every page is processed on its own.
+
+\paragraph{Preprocessing.}
+Preprocessing has two steps with a different scope.
+The geometric step straightens a skewed page.
+Its output is the base image for all later stages, both for detection and for the line crops.
+The photometric step is optional.
+It evens out contrast, removes the grid of squared paper and separates the ink from the background, and its output is used only by the detector.
+It changes only the values of the pixels and never the size of the image, so the coordinates of the detected boxes are also valid on the base image.
+Whether it is used depends on the detector, and the user can also turn it off.
+In that case the detector receives the base image.
+
+\paragraph{Line detection.}
+The detector receives the whole page and returns a list of boxes, one for each line of text.
+A box is an axis-aligned rectangle in the coordinates of the page, together with a confidence score.
+Boxes with a score below a threshold, by default 0.25, are dropped.
+Any of our detectors fits this interface.
+
+\paragraph{Line crops.}
+The boxes are sorted from top to bottom by the vertical centre of the box, and boxes at the same height from left to right.
+This assumes a single column of text, which holds for our documents.
+Each box is then cut out of the base image with a margin of 4 pixels, so that the parts of the letters above and below the line are not lost.
+
+\paragraph{Line recognition.}
+The recognition model receives the crops of one page and returns one text for each crop.
+All our recognition models run as separate services with the same interface (Section~\ref{sec:eval-reproducibility-recognition}).
+Because of that, the model can be chosen without any change in the rest of the pipeline.
+
+\paragraph{Post-processing.}
+The last stage is optional.
+The corrector receives the recognized lines of a page and corrects single words in them (Section~\ref{sec:models-post-processing}).
+The texts of all lines are then joined in reading order into the text of the page.
