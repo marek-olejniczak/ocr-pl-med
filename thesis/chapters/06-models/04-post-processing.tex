@@ -23,7 +23,7 @@ Every line is processed separately, and every word is corrected independently of
     ]
     \newcommand{\eg}[1]{{\scriptsize\color{black!65}#1}}
     % first row: text only
-    \node[box] (line) {Recognized line\\[-1pt]\eg{gow\k{e}zie ko\'{n}cowe}};
+    \node[box] (line) {Recognized line\\[-1pt]\eg{gow\k{e}zie}};
     \node[ours, right=of line] (select) {Selection of words\\[-1pt]\eg{gow\k{e}zie}};
     \node[ours, right=of select] (cand) {Candidates\\[-1pt]\eg{346 words}};
     \node[ours, right=of cand] (rank) {Ranking by text\\[-1pt]\eg{5 best words}};
@@ -33,7 +33,7 @@ Every line is processed separately, and every word is corrected independently of
     % second row: image and decision, from right to left
     \node[ours, below=of rank] (image) {Scoring on the image\\[-1pt]\eg{5 scores}};
     \node[ours, left=of image] (decide) {Decision\\[-1pt]\eg{ga\l{}\k{e}zie}};
-    \node[box, left=of decide] (out) {Corrected line\\[-1pt]\eg{ga\l{}\k{e}zie ko\'{n}cowe}};
+    \node[box, left=of decide] (out) {Corrected line\\[-1pt]\eg{ga\l{}\k{e}zie}};
     \node[res, below=5mm of image] (surya) {Surya, line image};
 
     \draw[arr] (line) -- (select);
@@ -57,12 +57,12 @@ We correct only words which consist of letters and are not in PoliMorf (Section~
 We do not change numbers, units, symbols, abbreviations, or words with a hyphen, because in medical text a wrong change of a dose or an abbreviation is more dangerous than a typo left in the text.
 The abbreviations come from PoliMorf, from anatomical terminology, and from the labels used to train the corrector.
 We also skip very short words and words from the list of anatomical terms.
-The corrector does not add missing words and does not join words which were split by the model.
+The corrector does not add missing words and does not join words which were split by the recognition model.
 
 \paragraph{Candidates.}
 The candidates are words from PoliMorf which differ from the recognized word by at most three character edits~\cite{levenshtein1966}.
 Proper names are allowed only if they occur in the NKJP corpus at least five times, because rare surnames often look like recognition errors.
-There are usually many such words (the median is 282 candidates for one word), so the most important part is their ranking.
+There are usually many such words (the median is 284 candidates for one word), so the most important part is their ranking.
 
 \paragraph{Error model.}
 The probability $P(s \mid w)$ that the word $w$ is read as $s$ is calculated with the model of Brill and Moore~\cite{brill2000}.
@@ -70,7 +70,7 @@ In our version, one mistake covers at most two characters on each side.
 We train the model on pairs of words: a word from the label and the same word read by our fine-tuned Surya (Section~\ref{sec:models-fine-tuned-recognizers}), also when it was read correctly.
 First, we align the words using the ordinary edit distance and count the mistakes.
 Then we repeat the alignment with the new model, five times in total.
-For example, the trained model gives a probability of 0.12 to reading ``ci'' as ``u'', and 0.20 to reading ``\'{s}'' as ``s''.
+For example, the trained error model gives a probability of 0.12 to reading ``ci'' as ``u'', and 0.20 to reading ``\'{s}'' as ``s''.
 A mistake with a pair of letters is used only if it occurred at least three times and in at least three sources of notes, so that the model does not adapt to a single notebook.
 The model learns mistakes in letters and not in whole words, so it does not memorize ready corrections from the labels.
 
@@ -79,7 +79,7 @@ The probability $P(w)$ is the frequency of the word in NKJP, smoothed with the G
 Only 16\% of the words which can be candidates occur in the corpus, so all the others receive the same small frequency.
 Based on $P(s \mid w)$ and $P(w)$, we choose the five best candidates, and then they are scored by Surya.
 We put each candidate into the line and check how probable the whole text of the line is for the given image.
-The model does not generate anything here, it only scores a text which is already known.
+Surya does not generate anything here, it only scores a text which is already known.
 A similar method is used in speech recognition, where a second decoder scores the best hypotheses of the first one~\cite{sainath2019}.
 The final score of a candidate $w$ extends the noisy channel model (Equation~\ref{eq:noisy-channel}) with weights and with the image:
 \begin{equation}
@@ -88,35 +88,34 @@ The final score of a candidate $w$ extends the noisy channel model (Equation~\re
 \end{equation}
 where $x_s$ is the recognized line, $x_w$ is the same line with the candidate $w$, $I$ is the image of the line, and $\lambda$ and $\beta$ are weights.
 
-The score of the recognition model alone is not enough to find an error.
-When the correct word was among the five candidates, the model gave it a higher score than its own reading in only 6\% of cases.
-However, the model is good at comparing the candidates with each other: it put the correct word in first place in 92\% of these cases, compared to 86\% for the ranking based only on the text.
+The score from Surya alone is not enough to find an error.
+When the correct word was among the five candidates chosen by the corrector, Surya gave it a higher score than its own reading in only 5\% of cases.
+However, Surya is good at comparing the candidates with each other: based on the image, it put the correct word in first place in 92\% of these cases.
+The ranking of the corrector, based only on the text, did so in 85\% of them.
 
 Table~\ref{tab:corrector-example} shows an example.
-The line \textit{ga\l{}\k{e}zie ko\'{n}cowe} (terminal branches) was read as \textit{gow\k{e}zie ko\'{n}cowe}.
+The line with a single word \textit{ga\l{}\k{e}zie} (branches) was read as \textit{gow\k{e}zie}.
 Without the image, the best candidate is \textit{gaw\k{e}dzie} (a form of the word for a tale).
-The image clearly points to the correct word, \textit{ga\l{}\k{e}zie}.
+Among the candidates, the image clearly points to the correct word, \textit{ga\l{}\k{e}zie}.
 
 \begin{table}[htbp]
   \centering
   \footnotesize
-  \caption{Scores of the candidates for the word \textit{gow\k{e}zie}, read by our fine-tuned Surya from the line shown above the table. The column ``Image'' is the difference in square brackets in Equation~\ref{eq:corrector-score}. The weights are $\lambda = 1$ and $\beta = 2$.}
+  \caption{Scores of the candidates for the word \textit{gow\k{e}zie}, read by our fine-tuned Surya from the line shown above the table. The column ``Image'' is the difference in square brackets in Equation~\ref{eq:corrector-score}. The weights are $\lambda = 0.75$ and $\beta = 2$.}
   \label{tab:corrector-example}
-  \includegraphics[width=0.4\linewidth]{figures/corrector_example.jpg}
+  \includegraphics[width=0.2\linewidth]{figures/corrector_line.jpg}
 
   \vspace{2mm}
   \begin{tabular}{@{}llrrrr@{}}
-    \toprule
     Candidate & Meaning & $\log P(s \mid w)$ & $\log P(w)$ & Image & $S(w)$ \\
     \midrule
-    \textbf{ga\l{}\k{e}zie} & branches & $-14.80$ & $-11.82$ & $1.03$ & $\mathbf{-24.57}$ \\
-    powi\k{e}zie & fasciae & $-10.55$ & $-17.05$ & $-13.06$ & $-53.72$ \\
-    paw\k{e}zie & shield (inflected form) & $-9.51$ & $-21.37$ & $-15.60$ & $-62.08$ \\
-    gaw\k{e}dzie & tale (inflected form) & $-7.74$ & $-16.01$ & $-19.25$ & $-62.25$ \\
-    gaw\k{e}dzi\'{c} & to chat & $-12.67$ & $-15.59$ & $-32.38$ & $-93.02$ \\
+    \textbf{ga\l{}\k{e}zie} & branches & $-14.80$ & $-11.82$ & $-1.72$ & $\mathbf{-27.10}$ \\
+    powi\k{e}zie & fasciae & $-11.02$ & $-17.05$ & $-11.32$ & $-46.45$ \\
+    naw\k{e}zie & amulet (inflected form) & $-11.78$ & $-19.56$ & $-12.49$ & $-51.43$ \\
+    paw\k{e}zie & shield (inflected form) & $-9.90$ & $-21.37$ & $-13.44$ & $-52.81$ \\
+    gaw\k{e}dzie & tale (inflected form) & $-7.86$ & $-16.01$ & $-18.49$ & $-56.85$ \\
     \midrule
-    gow\k{e}zie & recognized word, no change & $-0.57$ & $-21.37$ & $0.00$ & $-21.94$ \\
-    \bottomrule
+    gow\k{e}zie & recognized word, no change & $-0.56$ & $-21.37$ & $0.00$ & $-16.59$ \\
   \end{tabular}
 \end{table}
 
@@ -126,7 +125,8 @@ For this reason, we also score the recognized word without changes, as if it wer
 We change the word only if the score of the best candidate is higher than the score of the recognized word by at least $\delta$, and higher than the score of the second candidate by at least $\mu$.
 The selected value of $\delta$ is negative, so a candidate can win even with a lower score than the recognized word, as in our example.
 This is reasonable, because only about 5\% of the words which reach this step are correct.
-When the candidates have similar scores, the recognized word stays, because a wrong but existing word is harder to notice than a typo.
+Because of the second condition, the recognized word stays when the candidates have similar scores, as a wrong but existing word is harder to notice than a typo.
+This condition is important mainly without the image, because with the image the selected value of $\mu$ is usually 0.
 As a reference, we use a static variant, which does not look at the image ($\beta = 0$) and has its own thresholds.
 
 \paragraph{Training and tuning.}
