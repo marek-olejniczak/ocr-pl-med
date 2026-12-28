@@ -5,13 +5,116 @@
 
 \section{Datasets and related systems}
 \label{sec:background-datasets-and-systems}
+Our system has to read handwritten Polish text in medical documents.
+In order to test it, we need images of such documents together with the transcription of every text line.
+For this reason, we looked for public datasets of this kind and for tools which could be used to label our own data.
 
-% TODO(Jakub): write this section.
-[TODO]
-\begin{itemize}
-  \item public handwriting datasets relevant to Polish and medical text (RxHandBD, PHCD, PG-HWLD, RPL): language, document type, annotation unit (word, line, page), access, license; verify against the original publications
-  \item existing annotation tools and why they was not enough.
-  \item how our data and tool differ - tool presentation etc.
-  \item compact comparison table with citations.
-\end{itemize}
+\subsection{Public handwriting datasets}
+\label{sec:background-datasets}
 
+\paragraph{Medical handwriting.}
+In medicine, the closest dataset which we found is RxHandBD~\cite{islam2026}.
+It contains 5\,578 images of words which were cut out from handwritten medical prescriptions.
+These are mostly names of medicines written in the Latin alphabet.
+The author divided them into 4\,463 training and 1\,115 test images.
+The dataset can be downloaded from Mendeley Data under the CC BY 4.0 license.
+We used it in the zero-shot comparison of models (Section~\ref{sec:experiments-zero-shot-ocr}).
+However, every image holds only one short entry, usually a single word.
+For this reason, this dataset cannot show how a model deals with a whole text line.
+% The copy on Zenodo (10.5281/zenodo.18478741) is marked with the MIT license.
+
+\paragraph{Polish handwriting.}
+The Polish Handwritten Characters Database (PHCD) was created at the Lublin University of Technology~\cite{tokovarov2020}.
+One of the reasons for creating it was that the popular database of the National Institute of Standards and Technology (NIST) does not contain Polish letters.
+The participants filled in a one-page form, and more than 2\,000 completed forms were collected.
+The database has over 530\,000 images of single characters, among them digits, punctuation marks and letters with diacritics such as ``ą'' or ``ł''.
+It is free to download, although its website\footnote{\url{https://cs.pollub.pl/phcd/}} does not name a license.
+
+PG-HWLD~\cite{szymanski2026} is another set of single letters, collected at the Gdańsk University of Technology.
+It contains 17\,160 uppercase and lowercase letters written by 52 people, most of them students.
+It follows the format of the Extended MNIST (EMNIST) database.
+Its authors wanted to test models trained on EMNIST on new data, collected independently of the authors of that database.
+Both of these sets contain characters cut out one by one, without any words or text lines.
+For this reason, they can be used to train a character classifier, but not a line recognizer like ours.
+
+A set with whole Polish words was prepared during work on the Dictionary of the 17th and 18th century Polish~\cite{idziak2021}.
+Its authors manually labeled 20\,000 words from the handwritten index cards of this dictionary.
+They shared them in a public repository\footnote{\url{https://github.com/perechen/htr_lexicography}}, which does not state a license.
+We also used this set in the comparison of models.
+The words come from a historical dictionary, so the vocabulary is far from the one found in medical notes.
+
+\paragraph{What we did not find.}
+We did not find any public dataset of handwritten medical documents in Polish which is labeled line by line.
+One possible reason is that such documents contain personal data, which makes them difficult to publish.
+For this reason, we prepared our own real data (Section~\ref{sec:data-real-data-and-annotation}).
+We trained our models mostly on synthetic data (Sections~\ref{sec:data-synthetic-detection-data} and~\ref{sec:data-synthetic-ocr-data}).
+Table~\ref{tab:related-datasets} compares the public datasets with our testset v2.
+The public sets are labeled at the level of words or single characters, while testset v2 is labeled at the level of text lines.
+
+The Register of Medicinal Products (Rejestr Produktów Leczniczych, RPL)\footnote{\url{https://rejestry.ezdrowie.gov.pl/rpl}} is a different kind of resource.
+It is a list of medicines in text form, without any images of handwriting, so we do not compare it with the handwriting datasets.
+% TODO(Jakub): RPL is in the scope of this section in plan.md, but Section 4.7 does not list it
+% and the corrector does not use it. Delete these two sentences if nobody needs them.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Public handwriting datasets related to our task, compared with our testset v2. The unit is the fragment of an image which has one label. The last column gives the access and the license as stated by the source of each dataset.}
+  \label{tab:related-datasets}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{24mm}>{\raggedright\arraybackslash}p{22mm}>{\raggedright\arraybackslash}p{22mm}l>{\raggedright\arraybackslash}p{20mm}>{\raggedright\arraybackslash}p{23mm}@{}}
+    Dataset & Language & Documents & Unit & Size & Access, license \\
+    \midrule
+    RxHandBD~\cite{islam2026} & medicine names, Latin alphabet & prescriptions & word & 5\,578 images & public, CC BY 4.0 \\
+    PHCD~\cite{tokovarov2020} & Polish & forms & character & over 530\,000 images & free, not stated \\
+    PG-HWLD~\cite{szymanski2026} & Latin alphabet & forms & letter & 17\,160 images & public, CC0 1.0 \\
+    Dictionary index cards~\cite{idziak2021} & Polish & index cards & word & 20\,000 words & public, not stated \\
+    Our testset v2 & Polish, Latin, English & anatomy notes, patient cards & text line & 3\,728 lines & not released \\
+  \end{tabular}
+\end{table}
+
+\subsection{Annotation tools}
+\label{sec:background-annotation-tools}
+
+Transkribus~\cite{kahle2017} is a platform for the transcription and recognition of historical documents.
+It splits a page into text lines, lets the user correct the text and trains recognition models on the corrected pages.
+In its standard version, the documents are uploaded to the servers of its operator and processed there.
+A version which is installed on the user's own infrastructure is also offered.\footnote{\url{https://www.transkribus.org/legal/privacy}}
+
+eScriptorium~\cite{kiessling2019escriptorium} is an open source platform which can be installed on one's own server.
+It uses the Kraken OCR system~\cite{kiessling2019} to find lines and to recognize them.
+The user can correct the results by hand.
+It was designed mainly for historical documents as well.
+
+Label Studio~\cite{labelstudio} is a general labeling tool, not limited to text.
+It can be run locally and lets the user draw a rectangle around a fragment of an image and type the text for it.
+It can also show suggestions of a model, but the model has to be connected as a separate service.
+
+\paragraph{Why they were not enough.}
+We needed a tool which keeps the pages on our own computer, opens multi-page PDF files and saves a CSV file together with a crop of every text line (Section~\ref{sec:annotation-tool}).
+Later we also wanted suggestions from our own models (Section~\ref{sec:model-assistance}).
+None of these tools covers all of this without extra work.
+
+The standard version of Transkribus processes the documents on external servers, and our documents contain personal data.
+Its local version has to be installed by the operator. Its privacy policy also does not allow personal data to be uploaded unless the user is a data controller under the GDPR and has signed a data processing addendum with the operator.
+
+eScriptorium exports plain text, PAGE XML and ALTO files\footnote{\url{https://escriptorium.readthedocs.io/en/latest/export/}}, but not crops of single lines.
+In addition, only models trained with Kraken can be imported into it\footnote{\url{https://escriptorium.readthedocs.io/en/latest/import/}}, so our detector and recognizers could not run inside it.
+
+The export formats of Label Studio do not include crops of the marked lines either\footnote{\url{https://labelstud.io/guide/export}}.
+Moreover, in its open source version a multi-page PDF has to be converted into separate images first\footnote{\url{https://labelstud.io/templates/multi-page-document-annotation}}.
+For these reasons, we wrote our own, smaller tool.
+
+\subsection{How our data and tool differ}
+\label{sec:background-our-data-and-tool}
+
+Unlike the public datasets which we found, testset v2 is labeled line by line.
+Every text line has its own rectangle, and the readable ones also have a transcription.
+The set is made of two kinds of documents.
+The first are handwritten anatomy notes, in which Polish text is mixed with Latin and English terms.
+The second are patient cards, which are printed forms filled in by hand.
+In total, testset v2 has 165 pages and 3\,728 lines which are used to evaluate text recognition (Section~\ref{sec:data-test-sets}).
+
+Our labeling tool is a local web application which we made for this data (Section~\ref{sec:annotation-tool}).
+The user draws a rectangle around a line and types its text (Figure~\ref{fig:labeler-lines}), or asks our models for suggestions.
+A suggested rectangle has a dashed border until a person checks it (Section~\ref{sec:model-assistance}).
+When a page is saved, the tool writes the rectangles and transcriptions to a CSV file and saves a crop of every line.

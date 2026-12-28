@@ -8,3 +8,58 @@
 Everyone should have his part here.
 
 % TODO(All): write this section.
+
+\subsection{Application}
+
+\paragraph{Photometric step.}
+Before detection with YOLO, the page goes through the photometric step (Section~\ref{sec:design-pipeline-overview}).
+We wanted it to make the work of the detector easier, for example by removing the grid of squared paper.
+It turned out that on such paper it does the opposite.
+To see how big the problem is, we ran the detector on the 114 pages of notes in testset~v1.3 with this step and without it.
+We treated a labeled box as found if the detected lines covered at least half of it.
+On the 103 pages without a grid the step helped a little.
+The detector found 88\% of the boxes with it and 83\% without it.
+The other 11 pages have a grid, and 10 of them are photos of a notebook.
+On these pages it found only 21\% of the boxes with this step and 40\% without it.
+The result was worse on each of them.
+To check that these differences do not come from a few unusual pages, we drew the pages at random with repetition 10\,000 times and calculated the results again after each draw (bootstrap, Section~\ref{sec:eval-statistics-groups}).
+In 95\% of the draws the step helped by 2 to 9~p.p. on the pages without a grid, and on the pages with a grid it made the result worse by 9 to 30~p.p.
+On 10 of the 11 pages the grid, or a large part of it, stayed in the image and after binarization it was as black as the writing (Figure~\ref{fig:photometric-grid}).
+For this reason, the user can turn this step off in the application (Section~\ref{sec:app-web-application}).
+
+\begin{figure}[!htb]
+  \centering
+  \begin{minipage}[b]{0.485\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/photometric_grid_raw.png}\\[4pt]
+    \small (a) Without the photometric step
+  \end{minipage}\hfill
+  \begin{minipage}[b]{0.485\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/photometric_grid_step.png}\\[4pt]
+    \small (b) With the photometric step
+  \end{minipage}
+  \caption{The same fragment of a page on squared paper as the input of the detector. The orange boxes are the lines which it found. In (b) the grid is as black as the writing, and most of the lines were not found.}
+  \label{fig:photometric-grid}
+\end{figure}
+
+\paragraph{Confidence of the model.}
+We wanted the application to show the user which lines should be checked first.
+Surya returns a confidence for every character, so the simplest idea was to calculate the mean for each line and mark the lines with the lowest values.
+To see if this would work, we read 2\,354 lines from the 114 pages of notes in testset~v1.3 with Surya and an earlier version of our adapter.
+In 56\% of them the CER was higher than 0.1.
+The mean confidence was only a little better at pointing to these lines than a random choice.
+When we take one line with such a high CER and one with a lower CER, the first of them has the lower confidence in 66\% of cases, and guessing would give 50\%.
+This means that the area under the ROC curve is 0.66 (from 0.63 to 0.68 in 95\% of the bootstrap draws).
+If the user checked the 20\% of the lines with the lowest confidence, they would find 27\% of the lines with such a high CER, compared with 20\% for a random choice.
+The confidence worked better for the lines which were read very badly (0.81 for a CER higher than 0.5), but these were only 4\% of all lines.
+Even among the lines with a confidence higher than 0.999, 63\% had at least one mistake.
+For this reason, the application does not mark uncertain lines and the user has to go through all of them.
+
+\paragraph{Reading order.}
+To put the lines in order, the application uses only their height on the page (Section~\ref{sec:design-pipeline-overview}).
+This simple method works when the text is written in one column, but it turned out not to be enough for our notes.
+They often have remarks next to the main text and names written around the drawings.
+On 61 of the 114 pages of notes in testset~v1.3, at least a quarter of the labeled lines have another line next to them at the same height.
+Lines from two different places can then be mixed in the plain text file, even if all of them were read correctly.
+The order cannot be changed in the application, so the user has to correct it in the saved file.

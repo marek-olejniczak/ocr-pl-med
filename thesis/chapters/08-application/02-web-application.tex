@@ -2,13 +2,140 @@
 % SCOPE: User workflow: import, model selection, detection, recognition, manual
 % SCOPE: correction, export; tests.
 % SRC: (paths or commits of the results described here)
-
 \section{Web application}
 \label{sec:app-web-application}
 
-\begin{itemize}
-  \item \textbf{Workflow.} Import image or PDF, choose detector and recognizer, run detection, review and correct line text and boxes (the UI shows screenshots), undo/redo, export as TXT or JSON. Reading order assumes one column.
-  \item \textbf{Model availability.} When a model service is down, the application does not invent predictions; manual editing still works. The UI shows which models are ready.
-  \item \textbf{Protection of manual work.} Batch OCR skips lines the user corrected by hand. Re-running OCR on a corrected line asks for confirmation. Moving a recognized box marks its text stale.
-  \item \textbf{Verification.} API tests use controlled model responses and temporary storage. Browser tests (desktop and mobile) cover editing, export, and delayed responses. A table maps workflows to checks.
-\end{itemize}
+The user opens the application in a browser and does all the work with a document in one window, from adding the file to saving the text.
+The interface is in Polish, so there are English translations next to the names of the buttons.
+
+\paragraph{Main window.}
+The list of documents is on the left side of the window, together with the thumbnails of the pages of the document that is currently open (Figure~\ref{fig:app-main}).
+The rest of the window is divided into two parts.
+One of them shows the scan of the page with the detected lines, and the other one shows the text that was read from it.
+Thanks to this, the text can be compared with the handwriting without switching between two windows.
+When the user needs more space, it is also possible to show only the scan or only the text.
+The scan can be zoomed in, and the boxes drawn on it can be hidden.
+
+\begin{figure}[!htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/app_main.png}
+  \caption{The main window of the application with a page of anatomy notes. The user is correcting one of the lines. Its box is highlighted on the scan, and the editor on the right shows the line crop, the text from before the post-correction and the current text. The green mark next to the line above the editor means that it was already corrected by hand.}
+  \label{fig:app-main}
+\end{figure}
+
+\paragraph{Adding and processing a document.}
+To add a document, the user clicks the plus button and selects an image or a PDF file.
+The models are chosen from two lists at the top of the window, one with the detectors and one with the recognition models.
+If the selected detector uses the photometric step, its list also has a switch for this step, \emph{Przeróbka obrazu} (``image processing'').
+The list of the recognition models has a switch for the corrector, \emph{Korekta po OCR} (``post-OCR correction'').
+Both switches are turned on at the beginning, and the browser remembers what the user has chosen.
+
+The whole pipeline is started with one button, \emph{Wykryj i rozpoznaj dokument} (``detect and recognize the document'').
+It works on all pages, and the text of each page appears as soon as this page is ready.
+In a longer document the user can therefore read and correct the first pages while the next ones are still waiting.
+Sometimes there is no need to run everything.
+For this reason, there is also a menu next to the button, in which the user can process only the current page or run only one of the two steps, the detection or the recognition.
+The recognition alone is useful after correcting the boxes, because the text in them is then read again and the boxes do not change.
+
+\begin{figure}[!htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/app_menus.png}
+  \caption{Choosing the models and starting the processing. The list of the detectors has a switch for the photometric step (A). The second detector is shown as unavailable, because its service was turned off. The list of the recognition models has a switch for the corrector (B). The menu next to the main button (C) has separate items for the whole document and for the current page. In both parts, the user can run only the detection, \emph{Wykryj linie} (``detect lines''), or only the recognition, \emph{Rozpoznaj tekst w ramkach} (``recognize the text in the boxes'').}
+  \label{fig:app-menus}
+\end{figure}
+
+\paragraph{Correcting the text.}
+The text is shown line by line, in the same order as on the page.
+When the user points at a line of the text, its box is highlighted on the scan, and it also works in the other direction.
+To correct a line, it is enough to click it.
+The line then changes into a text field, and the crop of this line is shown right above it, so there is no need to search for the right place on the page.
+The corrected text is saved with the \texttt{Enter} key or by clicking somewhere else, and \texttt{Esc} cancels the change.
+Lines corrected by hand get a green mark, so later it is easy to see what was changed by a person.
+The corrector can sometimes also change a word which was read correctly (Section~\ref{sec:models-post-processing}).
+For this reason, if it changed anything in the line, the editor also shows the text from before the change, together with a button which brings it back.
+
+The finished text can be copied with one button.
+It is also possible to select and copy only a part of it directly on the scan, in the same way as in a PDF file with a text layer.
+
+\paragraph{Correcting the boxes.}
+Not every mistake is in the text.
+The detector can miss a line, cut off a part of it or put two boxes on the same line.
+The user can fix this on the scan after turning on the edit mode with the \emph{Edytuj} (``edit'') button.
+A new box is drawn by dragging the cursor over an empty place, and the existing boxes can be moved, resized and deleted.
+The text of a new box can be typed in by hand or read by the recognition model.
+When a box that already has text is moved or resized, the application marks this line as possibly outdated, because its text was read from a different fragment of the page.
+The changes of the boxes and of the text can be undone and redone.
+There is no save button, because every change is saved automatically.
+
+\begin{figure}[!htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/app_edit.png}
+  \caption{Correcting a box in the edit mode, with the text of the page shown under the scan. The detector left the word ``G{\l}ówka'' outside the box, so this word is also missing in the text (A). After the user made the box longer, the line got an orange dashed mark, because its text was read before this change and can be outdated (B).}
+  \label{fig:app-edit}
+\end{figure}
+
+\paragraph{Protecting the corrections.}
+We wrote in Section~\ref{sec:design-requirements} that running a model again must not overwrite the corrections unless the user agrees to it.
+How the application does it depends on what the user starts.
+If it is only the recognition, the boxes stay the same, so the application knows which of the lines were corrected.
+It asks whether they should be overwritten or skipped.
+With the detection it is not that simple.
+The new boxes can be in different places than the old ones, so a correction cannot be simply moved to the new line.
+In this case the whole content of the page is replaced, together with the corrections, and the application asks for confirmation before it starts.
+In both cases the user has to be careful, because corrections that were replaced cannot be brought back in the interface.
+When the processing ends, the history of changes is cleared for all pages of the document.
+
+\paragraph{Preview of the stages.}
+When the text is wrong, the reason is not always clear, because the mistake could have been made at any stage of the pipeline.
+In order to check it, the user can open the \emph{Etapy} (``stages'') view, which shows the page step by step (Figure~\ref{fig:app-stages}).
+It contains the original image, the page after deskewing, the input of the detector after the photometric step, the page with the boxes and, at the end, the crops of all lines with their text.
+If the photometric step is turned off or the detector does not use it, a message is shown in place of the third image.
+If a crop is cut off or contains more than one line, the problem is in the detection.
+For example, one of the crops in Figure~\ref{fig:app-stages} contains two lines and a piece of a third one, and only one line of text was read from it.
+If the crop is fine and only the text next to it is wrong, the mistake was made by the recognition model or by the corrector.
+The uploaded file and the page after deskewing are stored.
+The backend makes the other images on request, from the saved page and its current lines.
+
+\begin{figure}[!htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/app_stages.png}
+  \caption{Preview of the stages for a page which we rotated by $3^{\circ}$ on purpose. The tiles at the top show the original image, the page after deskewing, the input of the detector, the detected boxes and the line crops. The last step is open, so each crop is shown with the text read from it.}
+  \label{fig:app-stages}
+\end{figure}
+
+\paragraph{Saving the result.}
+The text can be saved in one of three formats.
+The first one is a plain text file with the lines in the reading order.
+The second one is also a text file, but the application uses the positions of the boxes to keep the layout of the page, for example the columns of a form, and it writes check boxes as \texttt{[x]} and \texttt{[ ]}.
+The third one is a JSON file with all pages and lines of the document, including the coordinates of the boxes, so it can be used by another program.
+Neither editing nor export needs a model, so both of them work also when all model services are turned off.
+
+\paragraph{Checking the requirements.}
+At the end we compared the application with the requirements from Section~\ref{sec:design-requirements} (Table~\ref{tab:app-requirements}).
+The table does not include reading Polish medical documents, because this depends on the models and we describe it in Chapter~\ref{chap:experiments}.
+There are 122 automated tests for the backend, 5 for the service which runs the line detector and 24 for the functions of the interface.
+One more test opens the application in a browser and goes through the whole work with a document, from adding a file, through correcting and exporting the text, to deleting the document.
+All of them passed on the version described here.
+If a test needs a model, it uses a fake one with answers prepared in advance, so the tests check only the application and say nothing about how well the text is recognized.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Requirements from Section~\ref{sec:design-requirements} and what the automated tests check for each of them.}
+  \label{tab:app-requirements}
+  \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{94mm}@{}}
+    \textbf{Requirement} & \textbf{Checked by the tests} \\
+    \midrule
+    From a page to text & import of images and PDF files, the whole pipeline, order of the lines, photometric step and corrector turned on and off \\
+    \midrule[0.2pt]
+    Changing the models & finding the recognition services, rejecting an unknown model \\
+    \midrule[0.2pt]
+    Correcting text and boxes & changing, moving, adding and deleting lines, undo \\
+    \midrule[0.2pt]
+    Keeping the corrections & skipping corrected lines, question before replacing the boxes \\
+    \midrule[0.2pt]
+    Saving without a model & content of all three files \\
+    \midrule[0.2pt]
+    Personal data & no processing on another machine without consent \\
+  \end{tabular}
+\end{table}

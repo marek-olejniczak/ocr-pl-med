@@ -69,7 +69,8 @@ Any of our detectors fits this interface.
 
 \paragraph{Line crops.}
 The boxes are sorted from top to bottom by the vertical centre of the box, and boxes at the same height from left to right.
-This assumes a single column of text, which holds for our documents.
+This order is correct when the text is written in a single column.
+Many pages of our notes also have remarks next to the main text or around the drawings, and lines from different places can then be mixed (Section~\ref{sec:experiments-limitations}).
 Each box is then cut out of the base image with a margin of 4 pixels, so that the parts of the letters above and below the line are not lost.
 
 \paragraph{Line recognition.}

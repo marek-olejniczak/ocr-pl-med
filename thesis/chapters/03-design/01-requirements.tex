@@ -2,17 +2,45 @@
 % SCOPE: Functional and non-functional requirements of the whole system.
 % SRC: (paths or commits of the results described here)
 
+
 \section{Requirements}
 \label{sec:design-requirements}
-[TODO]
-\begin{itemize}
-  \item input: an image or scan of a handwritten Polish document
-  \item detection of text lines and transcription of each line
-  \item support for Polish diacritics and medical vocabulary
-  \item optional post-correction of the recognized text
-  \item manual review and correction of results by the user
-  \item local processing, so that documents do not leave the user's machine or network
-  \item interchangeable detection and recognition models
-\end{itemize}
 
-% TODO(Jakub): write this section.
+Our system consists of a processing pipeline and a web application that we call Linia (Chapter~\ref{chap:app}).
+The requirements in this section concern both of them, which means the whole way from an image of a page to the corrected text.
+We also made a labeling tool (Section~\ref{sec:data-real-data-and-annotation}), but we do not count it as a part of the system, because we only used it to prepare our data.
+
+\paragraph{From a page to text.}
+The basic thing that we wanted is quite simple.
+We wanted to give the system a scan or a photo of a page, or a PDF file with many pages, and to get back the text which is written there.
+In order to do this, the system has to find the lines on every page, read them and put them in order from top to bottom (Section~\ref{sec:design-pipeline-overview}).
+It also has to remember where each line was found, so that later the text can be compared with the image.
+The pages are not always straight and some of them are on squared paper, so the system has to cope with this as well.
+After the lines are read, single words can be fixed by post-correction (Section~\ref{sec:models-post-processing}).
+We wanted this step to be optional, so that the user decides whether to use it.
+
+\paragraph{Polish medical documents.}
+Our documents are written in Polish, but there are also medical terms in them, both in Latin and in English (Section~\ref{sec:data-hard}).
+The models have to be able to read all of this, together with the Polish letters such as ``ę'' or ``ś''.
+They also have to cope with the handwriting of different people, because everyone writes in their own way.
+How well our models manage to do it is described in Chapter~\ref{chap:experiments}.
+
+\paragraph{Changing the models.}
+We train and compare several detectors and recognizers, and we did not want to change the rest of the system every time we try another one.
+It has to be possible to replace the model of one stage without touching the others.
+
+\paragraph{Working with the result.}
+We did not expect the models to read handwriting without any mistakes.
+For this reason, it was important to us that the user can correct the text by hand.
+Sometimes the problem is not in the text but in the box around the line, so the user also has to be able to correct the boxes (Section~\ref{sec:app-web-application}).
+We also did not want this work to be lost.
+Running a model once more must not overwrite what the user has already corrected, unless the user agrees to it.
+At the end, the user has to be able to save the result to a file.
+There is also the situation when a model is turned off or is still loading.
+In this situation the user still has to be able to edit and export the text, since no model is needed for that.
+
+\paragraph{Personal data.}
+Another thing that we had to think about is personal data, because medical documents contain information about patients.
+We did not want the pages of such documents to be sent anywhere without the user knowing about it.
+For this reason, by default everything has to work on the user's computer or in the local network.
+A page can be sent to another machine only when the user agrees to it (Section~\ref{sec:app-architecture}).

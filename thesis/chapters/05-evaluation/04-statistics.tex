@@ -6,10 +6,35 @@
 \section{Statistical methodology}
 \label{sec:eval-statistics}
 
+In this thesis we often compare two results, for example the CERs of two models, or the CER before and after post-processing. 
+The differences between them are usually small, so they can be a matter of chance. In this section we describe how we checked whether a difference is real. Section~\ref{sec:eval-statistics-lines} describes how we compared models trained on different synthetic data, line by line. Section~\ref{sec:eval-statistics-groups} describes the comparisons for post-processing, which are based on whole groups of lines.
+
 \subsection{Line-level comparisons}
 \label{sec:eval-statistics-lines}
 
-% TODO(Tomasz): write this subsection.
+To find out which synthetic data is the best for training, we fine-tuned the same OCR model, Surya, many times (Section~\ref{sec:models-fine-tuned-recognizers}). Each time we used a different dataset of synthetic lines, for example with some features of the generator turned off (Section~\ref{sec:data-synthetic-ocr-data}). Then we compared the CERs of the trained models on the same real lines. The results of these comparisons are presented in Section~\ref{sec:experiments-data-ablations}.
+
+When one model had a lower CER than another, the reason could be better training data, but also chance, which can come from two places: the lines in the test set or the training itself. We checked both.
+
+\paragraph{Choice of test lines.}
+On a different set of test lines, the CER of each model would be slightly different. To check if this could change the result of a comparison, we used the bootstrap method~\cite{bisani2004}.
+From the test set we drew the same number of lines at random with replacement, so some lines were drawn several times and others were not drawn at all. On these lines we computed the difference between the CERs of the two models. We repeated this 2000 times and used the middle 95\% of the results as the 95\% confidence interval. 
+If this interval did not contain zero, we called the difference significant.
+
+Figure~\ref{fig:paired-intervals} shows an example of two models, evaluated on 1212 lines from the development part of testset v1 (Section~\ref{sec:data-test-sets}). The first one was trained on the v3 dataset and had a CER of 0.1170. The second one was trained on the same lines, but without the changes to the letters added in Generator v3, and had a CER of 0.1275. Their separate intervals slightly overlap, but the interval of the difference is far from zero. The first model was therefore significantly better. 
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/paired_intervals.png}
+    \caption{Comparison of the model trained on the v3 dataset and the model trained without the letter changes, on 1212 lines of testset v1. Top: the CER of each model with its 95\% confidence interval; the gray area shows where the intervals overlap. Bottom: the difference between the two models with its 95\% confidence interval.}
+    \label{fig:paired-intervals}
+\end{figure}
+
+\paragraph{Randomness of training.}
+
+Training uses random numbers, so the same model trained twice gives a slightly different result. To measure this, we trained both models from the example again, with the same data and settings but with a different random seed. The CER changed from 0.1170 to 0.1174 for the first model and from 0.1275 to 0.1298 for the second one. For this reason, we treated differences of about 0.002 or less as noise, even if they were significant. 
+
+The bootstrap treats every line as independent, but lines from one page were usually written by the same person. The comparisons in Section~\ref{sec:eval-statistics-groups} take this into account by drawing whole groups of lines.
 
 \subsection{Group-level comparisons and significance tests}
 \label{sec:eval-statistics-groups}

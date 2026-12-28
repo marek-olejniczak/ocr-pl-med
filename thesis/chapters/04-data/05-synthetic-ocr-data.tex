@@ -5,7 +5,7 @@
 \section{Synthetic data for OCR}
 \label{sec:data-synthetic-ocr-data}
 
-The generator from Section~\ref{sec:data-synthetic-detection-data} creates whole pages, but a text recognizer reads one line at a time. To train it, we needed a large number of single lines with their exact transcriptions. Labeling that many lines by hand would take too much time, so we built a second generator, which creates images of single lines written with handwriting fonts. This is the generator whose five versions, v1 to v5, were mentioned in Section ~\ref{sec:data-handwriting-fonts},
+The generator from Section~\ref{sec:data-synthetic-detection-data} creates whole pages, but a text recognizer reads one line at a time. To train it, we needed a large number of single lines with their exact transcriptions. Labeling that many lines by hand would take too much time, so we built a second generator, which creates images of single lines written with handwriting fonts. This is the generator whose five versions, v1 to v5, were mentioned in Section ~\ref{sec:data-handwriting-fonts}.
 
 \paragraph{Text content.}
 Before the generator draws a line, it needs a text to write. 
@@ -108,7 +108,7 @@ The features described above were not added all at once.
 After each round of training we checked the results on real notes and prepared the next version of the generator.
 Table~\ref{tab:generator-versions} shows the main differences between the five versions, and the fonts of each version are listed in Table~\ref{tab:font-sets}.
 
-Generator v1 wrote only the content of forms, such as names, dates, numbers and medical terms, on plain paper. When we compared these lines with our real notes, many things were missing. Generator v2 added them: anatomy terms, single words, headings, bullets and arrows, as well as the the image augmentations. 
+Generator v1 wrote only the content of forms, such as names, dates, numbers and medical terms, on plain paper. When we compared these lines with our real notes, many things were missing. Generator v2 added them: anatomy terms, single words, headings, bullets and arrows, as well as the image augmentations. 
 
 Generator v3 kept everything from v2 and added the first changes to the letters: letters closer together and moved dots and accents. 
 

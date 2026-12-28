@@ -5,9 +5,65 @@
 \section{Deployment and runtime}
 \label{sec:app-deployment}
 
-\begin{itemize}
-  \item \textbf{Setup.} How to run Linia natively (Python + Node) or with Docker Compose (application, detector, recognizer, optional services). How to supply and check model weights.
-  \item \textbf{Reproducibility.} Pinned base images, Python packages, frontend lockfile. Documents and model caches in volumes.
-  \item \textbf{Performance.} A table with hardware, software versions, model, input settings etc.
-  \item \textbf{Verification.} API tests, frontend build, browser tests, real-service checks.
-\end{itemize}
+We wanted every member of our team to be able to use the application without installing it, so we deployed it on the server on which we had trained the adapter for Surya.
+It runs there in Docker containers~\cite{merkel2014}.
+During development it can also be started directly with Python and Node.js, because changes in the code of the interface are then visible in the browser right away.
+
+\paragraph{Running in containers.}
+We did not want to install the packages of every model by hand.
+For this reason, we prepared a Docker Compose file, which starts the application, the YOLO detector, Surya with our adapter and the corrector with one command, each of them in a separate container.
+Only the container with the application can be reached from outside, and its address, the port and the paths to the weights are given in one file with settings.
+A second Compose file moves YOLO and Surya to an NVIDIA graphics card.
+
+In order to get the same application on another computer, we fixed the versions of the base images, of the Python packages and of the packages of the interface.
+The corrector is an exception, because we gave only the minimum versions of its packages.
+The documents and the base weights of Surya are kept in Docker volumes, so they stay in place when a container is replaced with a newer one.
+
+\paragraph{Model files.}
+Before the first start, the weights of the YOLO detector and the LoRA adapter for Surya (Section~\ref{sec:models-fine-tuned-recognizers}) have to be copied to the folder with the models.
+If one of them is missing, the container of this model does not start.
+The base weights of Surya, about 1.4~GB, are downloaded when the model is loaded for the first time.
+The service with YOLO also checks the SHA-256 checksum of its weights, so a damaged file or a different version is not used by mistake.
+The corrector was trained on the mistakes of one version of our model (Section~\ref{sec:models-post-processing}), so on the server we use exactly this version.
+
+\paragraph{Deployment on the server.}
+The server has an NVIDIA RTX 3090 graphics card and is also used by other projects (Table~\ref{tab:app-environment}).
+YOLO and Surya run on the card, and the corrector runs on the processor.
+
+\begin{table}[!htb]
+  \centering
+  \small
+  \caption{Hardware, software versions and settings of the application on the server.}
+  \label{tab:app-environment}
+  \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{100mm}@{}}
+    \textbf{Element} & \textbf{Version and settings} \\
+    \midrule
+    Processor & AMD Ryzen 9 5900, 12 cores, 125~GiB of memory \\
+    \midrule[0.2pt]
+    Graphics card & NVIDIA GeForce RTX 3090, 24~GB of memory \\
+    \midrule[0.2pt]
+    Software & Ubuntu 22.04, Docker 29.2.1, Python 3.11 (3.12 for the corrector), PyTorch 2.7.1 with CUDA 11.8 \\
+    \midrule[0.2pt]
+    Line detector & YOLOv8n, Ultralytics 8.4.192, image size 512, confidence threshold 0.25, photometric step turned on \\
+    \midrule[0.2pt]
+    Recognition model & Surya 0.17.1 with our LoRA adapter, up to 16 line crops in one request \\
+  \end{tabular}
+\end{table}
+
+\paragraph{Time and memory.}
+In order to check how long the user has to wait for the text, we chose 10 pages at random from the notes in testset v1.3 (Section~\ref{sec:data-test-sets}) and processed each of them twice on the server, with the same code that the application uses.
+The pages had from 8 to 25 detected lines, and the models were already loaded.
+The median time for one page was 2.5 seconds, and the slowest page took 4.5 seconds.
+Surya needed 57\% of the whole time and the corrector 36\%.
+
+YOLO and Surya take 2.1~GiB of the memory of the graphics card and keep it until their containers are stopped.
+The application also works without such a card, but the user has to wait much longer for the text.
+On a laptop with an Apple M4 Pro, with all models on the processor, it needed up to 5.5~GiB of memory, which is why we recommend at least 8~GB in that case.
+
+\paragraph{Checking the application with real models.}
+The automated tests described in Section~\ref{sec:app-web-application} use fake models.
+For this reason, we also checked the application with the real ones.
+We added a page of notes on the laptop, processed it, corrected one of the lines, saved the text in all three formats and deleted the document.
+We also started the detector without the file with the weights and with a wrong checksum, and in both cases the model was not loaded.
+When we replaced the container of the application with a new one, the document added before was still there.
+On the server, we processed a page in the browser, and the application showed its lines and text.

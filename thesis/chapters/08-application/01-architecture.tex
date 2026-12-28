@@ -3,12 +3,170 @@
 % SCOPE: integration with model services.
 % SRC: (paths or commits of the results described here)
 
+
 \section{System architecture}
 \label{sec:app-architecture}
-\begin{itemize}
-  \item \textbf{Overview.} Linia is a local application for processing handwritten documents, separate from the annotation tool used to build the dataset. DEscription of architecture.
-  \item \textbf{Flow.} Import and page preparation, line detection, line crops, recognition, manual correction, export.
-  \item \textbf{Model services.} Each model has its own configuration, allowing detection and recognition models to be changed without modifying the application code. The application displays the service status and model availability (offline, unloaded, loading, ready, or error).
-  \item \textbf{Consistency and privacy.} Results from outdated jobs are ignored if the page has been edited in the meantime. Jobs interrupted by an application restart are marked as failed. Processing is performed locally by default, and sending images to external services requires user confirmation.
-  \item \textbf{Diagram.} Browser, API, storage, queue, model services.
-\end{itemize}
+
+In order to use our pipeline on real documents, we built a web application.
+The user imports a scan, a photo or a PDF file, runs the models on it, corrects the result and saves the text to a file.
+It is a separate program from the labeling tool described in Section~\ref{sec:data-real-data-and-annotation}, which we used to build the dataset.
+The application works with medical documents, which contain personal data, so we wanted to be able to run it together with all models on hardware that we control, without sending the documents to external services.
+
+\paragraph{Parts of the application.}
+The application consists of an interface which runs in the browser, a backend and a set of model services (Figure~\ref{fig:app-architecture}).
+The interface is written in TypeScript with React, and the backend is written in Python with FastAPI.
+The backend also serves the files of the interface, so the user only has to open one address.
+The code of the backend is divided into parts with separate tasks, such as handling the requests, processing and editing the pages, running the jobs, communicating with the models and working with the database.
+All SQL queries are kept in the last of these parts.
+
+The backend does not contain any model.
+Every detector and every recognition model runs as a separate service, in the same way as in our recognition benchmark, because the dependencies of the models conflict with each other (Section~\ref{sec:eval-reproducibility-recognition}).
+
+\begin{figure}[!htb]
+  \centering
+  \definecolor{ours}{HTML}{E67800}
+  \begin{tikzpicture}[
+      font=\small,
+      box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=11mm, minimum width=32mm, inner sep=3pt},
+      ours/.style={box, fill=ours!18},
+      opt/.style={ours, dashed},
+      frame/.style={draw=black!50, dashed, rounded corners=3pt},
+      arr/.style={-{Stealth[length=2mm]}, draw=black!70},
+      both/.style={arr, {Stealth[length=2mm]}-{Stealth[length=2mm]}},
+      lab/.style={font=\scriptsize, text=black!65, align=left, inner sep=2pt},
+    ]
+    \newcommand{\sub}[1]{{\scriptsize\color{black!65}#1}}
+
+    % outside the backend: the user side
+    \node[box] (file) at (2.1,0) {Input file\\[-1pt]\sub{image or PDF}};
+    \node[ours] (ui) at (6.7,0) {Interface\\[-1pt]\sub{browser}};
+    \node[box] (txt) at (11.3,0) {Text file\\[-1pt]\sub{TXT or JSON}};
+
+    % backend
+    \draw[frame] (0,-1.3) rectangle (13.4,-5.4);
+    \node[lab, anchor=north east] at (13.35,-1.35) {Backend};
+    \node[ours] (prep) at (2.1,-2.4) {Page preparation\\[-1pt]\sub{PDF pages, deskew}};
+    \node[ours] (web) at (6.7,-2.4) {Web server\\[-1pt]\sub{requests, editing, export}};
+    \node[ours] (store) at (2.1,-4.5) {Storage\\[-1pt]\sub{database, page images}};
+    \node[ours] (queue) at (6.7,-4.5) {Job queue\\[-1pt]\sub{one worker, line crops}};
+    \node[box] (cfg) at (11.3,-2.4) {Configuration file\\[-1pt]\sub{models, addresses}};
+    \node[ours] (client) at (11.3,-4.5) {Model client\\[-1pt]\sub{photometric step}};
+
+    % model services
+    \draw[frame] (0,-6.7) rectangle (13.4,-8.6);
+    \node[lab, anchor=north east] at (13.35,-6.75) {Model services};
+    \node[box] (det) at (2.1,-7.8) {Line detectors\\[-1pt]\sub{YOLO, Surya}};
+    \node[box] (rec) at (6.7,-7.8) {Recognition models\\[-1pt]\sub{Surya and others}};
+    \node[opt] (corr) at (11.3,-7.8) {Corrector\\[-1pt]\sub{optional}};
+
+    \draw[arr] (file) -- node[lab, above] {upload} (ui);
+    \draw[arr] (ui) -- node[lab, above] {export} (txt);
+    \draw[both] (ui) -- node[lab, right, pos=0.3] {HTTP} (web);
+    \draw[arr] (web) -- node[lab, above] {new file} (prep);
+    \draw[arr] (prep) -- node[lab, right] {page images} (store);
+    \draw[both] (web.south west) -- node[lab, below right, pos=0.35] {lines} (store.north east);
+    \draw[arr] (web) -- node[lab, right] {new job} (queue);
+    \draw[both] (queue) -- node[lab, above] {pages} (store);
+    \draw[arr] (cfg) -- (client);
+    \draw[both] (web.south east) -- node[lab, above right, pos=0.6] {status, load} (client.north west);
+    \draw[both] (queue) -- (client);
+
+    \draw[both] (client.south) -- (corr.north);
+    \draw[arr] (6.7,-5.9) -- (rec.north);
+    \draw[arr] (11.3,-5.9) -| (det.north);
+    \node[lab, anchor=west] at (2.1,-6.3) {page image / boxes};
+    \node[lab, anchor=west] at (6.7,-6.3) {line images / text};
+    \node[lab, anchor=west] at (11.3,-6.3) {text /\\corrected text};
+  \end{tikzpicture}
+  \caption{Components of our application and the flow of data between them. The labels on the arrows to the model services name what is sent and what comes back. The services are called over HTTP, and the dashed orange box marks an optional one. The parts we implemented are marked with orange color.}
+  \label{fig:app-architecture}
+\end{figure}
+
+\paragraph{From a file to the text.}
+When a file is imported, the application prepares its pages once and saves them.
+It accepts files of up to 25 MB.
+A document can have up to 100 pages and 100 million pixels in total, which for a PDF file means about 25 pages in A4 format.
+Images and scanned pages of PDF files are deskewed at this moment.
+A page of a PDF file is kept as it was rendered if it already contains a text layer or check boxes of a form, because deskewing would move it away from the coordinates of the PDF.
+All boxes are stored in the coordinates of the saved page, which is also the page shown on the screen.
+
+Next, the user chooses a line detector and a recognition model and starts the processing.
+If a page of a PDF file has a text layer, the user can take the text from it instead, without running any model.
+Running the models on one page takes several seconds or more, so we did not want the browser to wait for the answer to a single long request.
+Instead, the backend only puts a job into a queue and answers immediately, and then the interface asks about its progress every second.
+One background thread runs the jobs one after another, which means that two jobs never use the same model at the same time.
+The queue holds at most eight unfinished jobs, and the next one is refused.
+For each page, the job runs the stages from Section~\ref{sec:design-pipeline-overview} which the user asked for, and saves the new lines as soon as the page is ready.
+The detector receives the image of the whole page, and the recognition model receives the line crops in batches of up to 16.
+Before detection with YOLO, the application also applies the photometric step to the image, unless the user turned it off.
+
+\paragraph{Stored data.}
+The data are kept in an SQLite database, which does not need a separate database server (Figure~\ref{fig:app-database}).
+The images of the pages are saved next to it as PNG files, and the uploaded file itself is kept in the same place.
+
+The source of a line says whether it was drawn by hand, found by a detector or read from a PDF file.
+We keep the text as it was before any correction by the user, so the application knows which lines were changed by a person.
+The last 60 versions of the lines of every page are saved as well, which makes it possible to undo changes.
+A job is not tied to its document with a foreign key, because deleting a document should not erase the record of a job which is still running on it.
+When a document is deleted, its files, pages and lines are removed with it.
+
+\begin{figure}[!htb]
+  \centering
+  \definecolor{ours}{HTML}{E67800}
+  \begin{tikzpicture}[
+      font=\small,
+      box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=11mm, minimum width=34mm, inner sep=3pt},
+      ours/.style={box, fill=ours!18, anchor=north},
+      rel/.style={draw=black!70},
+      card/.style={font=\scriptsize, text=black!65},
+    ]
+    \newcommand{\sub}[1]{{\scriptsize\color{black!65}#1}}
+    \node[ours] (doc) at (2.1,0) {documents\\[-1pt]\sub{id, name}\\[-3pt]\sub{created\_at}};
+    \node[ours] (pages) at (6.7,0) {pages\\[-1pt]\sub{id, document\_id, number}\\[-3pt]\sub{width, height, revision}\\[-3pt]\sub{has\_pdf\_text}};
+    \node[ours] (lines) at (11.3,0) {lines\\[-1pt]\sub{id, page\_id, position}\\[-3pt]\sub{x, y, w, h}\\[-3pt]\sub{text, original\_text}\\[-3pt]\sub{ocr\_text, score, source}\\[-3pt]\sub{ocr\_model, corrected, stale}};
+    \node[ours] (jobs) at (2.1,-3.6) {jobs\\[-1pt]\sub{id, document\_id, action}\\[-3pt]\sub{status, stage, error}\\[-3pt]\sub{completed, total}\\[-3pt]\sub{page\_number, created\_at}};
+    \node[ours] (snap) at (6.7,-3.6) {page\_snapshots\\[-1pt]\sub{page\_id, revision}\\[-3pt]\sub{lines\_json}};
+
+    \draw[rel] ([yshift=-6mm]doc.north east) -- node[card, above, pos=0.15] {1} node[card, above, pos=0.85] {N} ([yshift=-6mm]pages.north west);
+    \draw[rel] ([yshift=-6mm]pages.north east) -- node[card, above, pos=0.15] {1} node[card, above, pos=0.85] {N} ([yshift=-6mm]lines.north west);
+    \draw[rel] (pages.south) -- node[card, right, pos=0.2] {1} node[card, right, pos=0.8] {N} (snap.north);
+    \draw[rel, dashed] (doc.south) -- node[card, right, pos=0.2] {1} node[card, right, pos=0.8] {N} (jobs.north);
+  \end{tikzpicture}
+  \caption{Tables of the database of our application. A line with the labels 1 and N means that many rows of one table belong to one row of the other. The dashed line marks a reference without a foreign key.}
+  \label{fig:app-database}
+\end{figure}
+
+\paragraph{Model services.}
+The models are listed in a configuration file, with a name, an address and the options of each of them.
+The backend calls each service over HTTP to check its state, to load the model and to run it on the images sent in the request.
+When the application runs directly on a computer, without containers, it also adds every recognition service from the benchmark to this list.
+Thanks to this, a new recognition service added to the benchmark appears in the application without any change in its code.
+
+In the interface, the user chooses the detector and the recognition model and can see the status of each of them: offline, unloaded, loading or ready, and for a recognition model also error.
+A model is loaded when it is used for the first time, or earlier with a separate button.
+Before anything is saved, the backend checks the answer of the model, for example whether the number of returned texts matches the number of lines.
+If it does not, the job fails and the page is not changed, while the pages processed before it stay saved.
+
+The corrector is also a separate service.
+The application uses its static variant, which does not look at the image (Section~\ref{sec:models-post-processing}), so it receives only text.
+The user can switch it off in the interface.
+When it is used, the text from before the correction is saved too, and if the corrector fails, the job keeps the text of the recognition model and informs the user about it.
+
+\paragraph{Changes made during processing.}
+Running the jobs in the background had one consequence that we had to deal with.
+While the models are still working, nothing stops the user from opening a page of the same document and correcting it by hand.
+The job could then finish a moment later and replace these corrections with its own result.
+In order to prevent this, we gave every page a revision number, which goes up each time the lines on the page change.
+When a job is put into the queue, it writes down the current number of every page, and later it compares them twice, once before it starts working on a page and once more when it is about to save it.
+If the numbers are different, we know that the page has been changed in the meantime, so the job leaves it alone, tells the user about it and moves on to the next one.
+There is a similar problem after a restart of the application.
+The queue is kept only in memory, so the jobs which were waiting or running at that moment will never be finished.
+We mark them as failed, so that the interface does not wait for them forever.
+To make sure that this works, we wrote automated tests for these situations, in which the real models are replaced with fake ones.
+
+\paragraph{Personal data.}
+The documents and the recognized text are stored on the machine on which the application runs, and the models usually run there as well.
+A detector or a recognition model can also run on a different machine.
+In that case the application asks the user for confirmation before it sends a page there.
+It does not ask this question for the corrector, so the corrector should run on the same machine as the application, because the recognized text can contain personal data as well.
+There are no user accounts in the application, so it is not meant to be open to the public, and the backend rejects changes requested by other websites.
