@@ -7,6 +7,39 @@
 
 % TODO(All): write this section.
 
+% SRC (Surya, PARSeq, TrOCR): server: training/results/ocr/surya/v5_200k_25k-lora-r64/adapter/meta.json,
+% SRC: training/results/ocr/parseq/{v5_200k-full-w512,ocr800k-full,ocr800k-full-w512}/meta.json, training/results/ocr/trocr/v5_200k_25k-full/meta.json
+\section{Fine-tuned recognizers}
+\label{app:hyperparameters-recognizers}
+Table~\ref{tab:recognizer-parameters} lists the training settings of the recognizers from Section~\ref{sec:models-fine-tuned-recognizers}.
+The same settings of Surya were used for all versions of the synthetic data, and only the number of steps was reduced to 10\,000 in the ablation studies.
+The two earlier variants of PARSeq, trained on Generator v1, used the same settings, but the variant with an input of $32 \times 128$ pixels had a batch of 64.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Training settings of Surya with LoRA, PARSeq, and TrOCR.}
+  \label{tab:recognizer-parameters}
+  \begin{tabular}{@{}lp{37mm}p{33mm}p{33mm}@{}}
+    Parameter & Surya with LoRA & PARSeq & TrOCR \\
+    \midrule
+    Trained weights & LoRA on $q$, $v$, $o$ in 12 decoder layers & all & all \\
+    LoRA rank $r$, $\alpha$, dropout & 64, 64, 0.2 & -- & -- \\
+    Optimizer & AdamW & AdamW & AdamW \\
+    Learning rate & $2 \cdot 10^{-5}$ & $3 \cdot 10^{-4}$ & $2 \cdot 10^{-5}$ \\
+    Schedule & 10\% warmup, cosine decay & 10\% warmup, cosine decay & 10\% warmup, cosine decay \\
+    Weight decay & 0.05 & $10^{-4}$ & 0.05 \\
+    Gradient clipping & 1.0 & 5.0 & 1.0 \\
+    Batch & 8 & 32 & 8 \\
+    Steps & 25\,000 & 40\,000 & 25\,000 \\
+    Maximum length & 1\,024 tokens & 180 characters & 512 tokens \\
+    Validation & 9\,878 lines, every 2\,500 steps & 4\,096 lines, every 5\,000 steps & 9\,878 lines, every 2\,500 steps \\
+    Precision & bf16 & bf16 & bf16 \\
+    Seed & 42 & 42 & 42 \\
+    Libraries & \path{surya-ocr} 0.17.1, transformers 4.56.1, peft 0.20.0 & docTR 1.1.0 & transformers 5.0.0 \\
+  \end{tabular}
+\end{table}
+
 % SRC (corrector): branch postprocessing, package/.../models/v4_200k_25k-v2/bundle.json, experiments/evaluation/run_rescore.py
 \section{Corrector}
 \label{app:hyperparameters-corrector}

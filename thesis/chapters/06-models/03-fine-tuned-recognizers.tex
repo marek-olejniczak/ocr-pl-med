@@ -1,18 +1,173 @@
-% OWNER: Marek
-% SCOPE: Detailed: Surya + LoRA, PARSeq (input size, library pitfalls); Jakub adds
-% SCOPE: TrOCR.
-% SRC: (paths or commits of the results described here)
+% OWNER: Marek (Surya, PARSeq); Jakub (TrOCR)
+% SCOPE: Models which we fine-tuned: Surya with LoRA (detailed, with a diagram), PARSeq (input size,
+% SCOPE: library pitfalls), TrOCR (Jakub). Results are in 7.3 and 7.4, all hyperparameters in Appendix A.
+% SRC: origin/generator-v5: training/ocr/surya/{cli.py,ablation/run_ablation_queue.sh}, training/ocr/parseq/{cli.py,README.md};
+% SRC: server: training/results/ocr/surya/v5_200k_25k-lora-r64/{adapter/meta.json,checkpoint-*/trainer_state.json},
+% SRC: training/results/ocr/parseq/{v5_200k-full-w512,ocr800k-full,ocr800k-full-w512}/meta.json
+% SRC (TrOCR): main:training/ocr/trocr/cli.py; server: training/results/ocr/trocr/v5_200k_25k-full/meta.json
 
 \section{Fine-tuned recognizers}
 \label{sec:models-fine-tuned-recognizers}
-[TODO]
-\begin{itemize}
-  \item recognizers that we adapted to Polish handwritten medical text
-  \item Surya: fine-tuning with LoRA adapters on the attention layers of the decoder
-  \item a custom training script, since the official one was incompatible with
-        the model version we used
-  \item PARSeq (docTR): a character set with Polish diacritics
-  \item training on synthetic text lines
-\end{itemize}
+We fine-tuned three recognizers from different families: Surya, PARSeq, and TrOCR.
+Their final versions are trained on synthetic text lines (Section~\ref{sec:data-synthetic-ocr-data}), because we have only a small number of real lines with labels, and we need them for the evaluation.
+Table~\ref{tab:fine-tuned-recognizers} compares the three models, and all their hyperparameters are listed in Appendix~\ref{app:hyperparameters}.
 
-% TODO(Marek): write this section.
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Fine-tuned recognizers. The initial weights come either from a release of the library or from the Hugging Face Hub.}
+  \label{tab:fine-tuned-recognizers}
+  \begin{tabular}{@{}lp{33mm}p{37mm}p{37mm}@{}}
+    & Surya & PARSeq & TrOCR \\
+    \midrule
+    Family & VLM for OCR & scene text recognition & transformer encoder and decoder \\
+    Initial weights & release of \path{surya-ocr} 0.17.1 & Hugging Face:\newline{\scriptsize \begin{tabular}[t]{@{}l@{}}\texttt{Felix92/}\\\texttt{doctr-torch-parseq-}\\\texttt{multilingual-v1}\end{tabular}} & Hugging Face:\newline{\scriptsize \begin{tabular}[t]{@{}l@{}}\texttt{PET3R12/}\\\texttt{trocr-base-polish-}\\\texttt{handwriting}\end{tabular}} \\
+    Parameters & 719\,M & 24\,M & 334\,M \\
+    Trained parameters & 5.2\,M (0.7\%, LoRA) & all & all \\
+    Input & up to $1024 \times 512$ pixels in area & $32 \times 512$ pixels & $384 \times 384$ pixels \\
+    Training data & Generator v5, 200\,000 lines & Generator v5, 200\,000 lines & Generator v5, 200\,000 lines \\
+    Steps $\times$ batch & $25\,000 \times 8$ & $40\,000 \times 32$ & $25\,000 \times 8$ \\
+  \end{tabular}
+\end{table}
+
+\paragraph{Surya with LoRA.}
+Figure~\ref{fig:surya-lora} shows the parts of Surya and the parts which we train.
+The vision encoder is fully frozen, and its output is computed without gradients.
+We add LoRA adapters to the query, value, and output matrices of the attention in all 12 decoder layers.
+The other weights, including the feed-forward layers and the token embeddings, do not change.
+We use the rank $r = 64$, $\alpha = 64$, and a dropout of 0.2 in the adapter.
+The decoder shares 4 key and value heads among 16 query heads, so the value matrix maps 1280 values to only 320, and its adapter has fewer parameters.
+
+\begin{figure}[htbp]
+  \centering
+  \definecolor{ours}{HTML}{E67800}
+  \begin{tikzpicture}[
+      font=\small,
+      node distance=6mm and 5mm,
+      frozen/.style={draw=black!70, fill=black!8, rounded corners=2pt, align=center, minimum height=11mm, inner sep=3pt},
+      trained/.style={draw=black!70, fill=ours!25, rounded corners=2pt, align=center, minimum height=11mm, inner sep=3pt},
+      proj/.style={draw=black!70, rounded corners=1pt, align=center, minimum width=10mm, minimum height=7mm, font=\scriptsize},
+      tok/.style={draw=black!50, rounded corners=1pt, align=center, minimum height=6mm, font=\scriptsize, inner sep=2pt},
+      arr/.style={-{Stealth[length=2mm]}, draw=black!70},
+    ]
+    % first row: image and vision encoder
+    \node (img) {\includegraphics[width=30mm]{figures/corrector_example.jpg}};
+    \node[frozen, right=of img] (enc) {Vision encoder\\{\scriptsize Qwen2.5-VL, 12 blocks}};
+    \node[frozen, right=of enc] (merge) {Merging\\{\scriptsize $2 \times 2$ patches}};
+    \node[tok, right=of merge, minimum height=11mm] (imgtok) {image\\tokens};
+    \node[below=0mm of img, font=\scriptsize, text=black!65] {line image, up to $1024 \times 512$ px};
+
+    % second row: decoder input
+    \node[tok, below=17mm of img.south west, anchor=north west] (task) {task\\token};
+    \node[tok, right=1mm of task] (script) {script\\token};
+    \node[tok, right=1mm of script] (itok) {image\\tokens};
+    \node[tok, right=1mm of itok] (prev) {text read\\so far};
+
+    % one decoder layer
+    \node[proj, fill=ours!25, right=9mm of prev] (q) {$q$\\+LoRA};
+    \node[proj, fill=black!8, right=1.5mm of q] (k) {$k$};
+    \node[proj, fill=ours!25, right=1.5mm of k] (v) {$v$\\+LoRA};
+    \node[proj, fill=ours!25, below=4mm of k] (o) {$o$\\+LoRA};
+    \node[proj, fill=black!8, right=4mm of o, minimum width=14mm] (ffn) {feed-\\forward};
+    \node[draw=black!40, dashed, rounded corners=2pt, fit=(q)(k)(v), inner sep=2mm, label={[font=\scriptsize]above:self-attention}] (attn) {};
+    \node[draw=black!70, rounded corners=3pt, fit=(attn)(o)(ffn), inner sep=2.5mm, label={[font=\scriptsize]below:decoder layer (Qwen2), $\times 12$}] (layer) {};
+
+    % output
+    \node[frozen, below=10mm of prev.south east, anchor=north east, minimum height=8mm] (head) {output layer};
+    \node[left=6mm of head, font=\small] (out) {\textit{ga\l{}\k{e}zie ko\'{n}cowe}};
+
+    \draw[arr] (img) -- (enc);
+    \draw[arr] (enc) -- (merge);
+    \draw[arr] (merge) -- (imgtok);
+    \draw[arr, dashed] (imgtok.south) -- ++(0,-4mm) -| (itok.north);
+    \draw[arr] (prev) -- (layer.west |- prev);
+    \draw[arr] (layer.south) |- (head.east);
+    \draw[arr] (head) -- (out);
+    \draw[arr] (attn.south -| o.north) -- (o.north);
+    \draw[arr] (o) -- (ffn);
+
+    % legend
+    \node[font=\scriptsize, below=6mm of layer.south east, anchor=north east] (lgt) {trained};
+    \node[draw=black!70, fill=ours!25, minimum size=3.5mm, inner sep=0pt, left=1mm of lgt] (lgb) {};
+    \node[font=\scriptsize, left=3mm of lgb] (lft) {frozen};
+    \node[draw=black!70, fill=black!8, minimum size=3.5mm, inner sep=0pt, left=1mm of lft] {};
+  \end{tikzpicture}
+  \caption{Surya with our LoRA adapters. The vision encoder turns the line image into image tokens, which are given to the decoder together with a task token and a script token. The decoder generates the text token by token. Orange parts are trained, and gray parts are frozen.}
+  \label{fig:surya-lora}
+\end{figure}
+
+\paragraph{Training script.}
+The official fine-tuning script of version 0.17.1 does not work with the current Surya model, so we wrote our own.
+Our script passes the image through the encoder itself and gives the decoder the ready image tokens.
+The loss is computed only on the tokens of the text.
+
+\paragraph{Training setup.}
+The final adapter is trained on 200\,000 lines from Generator v5, and 9\,878 of them (5\%) are kept for validation.
+We train it for 25\,000 steps with a batch of 8 lines, which is about one pass over the dataset.
+The learning rate of $2 \cdot 10^{-5}$ grows during the first 10\% of the steps and then decreases along a cosine curve.
+We use the AdamW optimizer~\cite{loshchilov2019} with a weight decay of 0.05, and we train in bf16 precision on a single RTX 3090 card.
+The same settings are used for all versions of the synthetic data, and only the data and the number of steps change.
+Every 2\,500 steps, we compute the loss on the validation set and keep the best checkpoint.
+The loss decreased until the end, so the final adapter comes from the last step.
+However, the loss on synthetic lines does not predict the errors on real notes well, so we make our decisions based on the CER (Section~\ref{sec:experiments-ocr-fine-tuning}).
+During recognition, the adapter is loaded next to the base model, without merging the weights.
+
+\paragraph{PARSeq.}
+We train all weights of PARSeq~\cite{bautista2022} (Figure~\ref{fig:parseq-trocr}A).
+We start from multilingual weights from the docTR library~\cite{doctr}, which already include Polish letters.
+We only added a space and two rare symbols to the set of characters.
+PARSeq was designed to read single words, so its input of $32 \times 128$ pixels is too narrow for whole lines of text.
+For this reason, we widened the input to $32 \times 512$ pixels and interpolated the positional embeddings to the new grid of patches.
+The final model is trained on the same dataset as Surya and TrOCR, for 40\,000 steps with a batch of 32 lines, which is almost seven passes over the dataset.
+Before that, we trained two variants, with the original and with the wider input, on 800\,000 lines from the older Generator v1 to check how much the wider input helps (Section~\ref{sec:experiments-ocr-fine-tuning}).
+
+We load the fine-tuned weights directly and check that none of them is missing, because docTR can skip some of them without an error.
+During recognition, we use the same padding as in training and do not cut wide lines into pieces.
+
+\begin{figure}[htbp]
+  \centering
+  \definecolor{ours}{HTML}{E67800}
+  \begin{tikzpicture}[
+      font=\small,
+      node distance=5mm,
+      trained/.style={draw=black!70, fill=ours!25, rounded corners=2pt, align=center, minimum height=10mm, minimum width=42mm, inner sep=3pt},
+      io/.style={align=center, font=\scriptsize},
+      arr/.style={-{Stealth[length=2mm]}, draw=black!70},
+    ]
+    % (A) PARSeq
+    \node[io] (pin) {line image, $32 \times 512$ px,\\scaled with white padding};
+    \node[trained, below=of pin] (penc) {ViT encoder};
+    \node[trained, below=of penc] (pdec) {decoder with position queries};
+    \node[io, below=of pdec] (pout) {characters};
+    \node[above=2mm of pin, font=\bfseries] {(A) PARSeq};
+    \draw[arr] (pin) -- (penc);
+    \draw[arr] (penc) -- (pdec);
+    \draw[arr] (pdec) -- (pout);
+
+    % (B) TrOCR
+    \node[io, right=25mm of pin] (tin) {line image,\\resized to $384 \times 384$ px};
+    \node[trained, below=of tin] (tenc) {transformer image encoder};
+    \node[trained, below=of tenc] (tdec) {transformer text decoder};
+    \node[io, below=of tdec] (tout) {subword tokens};
+    \node[above=2mm of tin, font=\bfseries] {(B) TrOCR};
+    \draw[arr] (tin) -- (tenc);
+    \draw[arr] (tenc) -- (tdec);
+    \draw[arr] (tdec) -- (tout);
+  \end{tikzpicture}
+  \caption{Simplified structure of PARSeq (A) and TrOCR (B). In both models, all weights are trained.}
+  \label{fig:parseq-trocr}
+\end{figure}
+
+\paragraph{TrOCR.}
+We also train all weights of TrOCR~\cite{li2023} (Figure~\ref{fig:parseq-trocr}B).
+We start from a version of the model that other authors had already adapted to Polish handwriting.
+The training data, the number of steps, the batch, and the learning rate are the same as for Surya, so the two models can be compared directly.
+TrOCR scales every line to a square of $384 \times 384$ pixels, so we did not have to change the size of its input.
+
+\paragraph{TrOCR for labeling.}
+We also fine-tuned TrOCR for a different task: suggesting the text in our labeling tool (Section~\ref{sec:model-assistance}).
+This model is trained on real lines, because it has to know the handwriting in our notes, and a person checks every suggestion anyway.
+We used 2\,580 lines from 155 pages which we had labeled by hand.
+We trained two variants: one from the English weights \path{microsoft/trocr-base-handwritten} and one from the same Polish weights as the final model.
+We used this model only to help with hand labeling and do not compare it with the other recognizers, because its training lines come from the same collection of notes as our testset.
+% TODO(Jakub): optional details: validation split, learning rate, number of epochs.

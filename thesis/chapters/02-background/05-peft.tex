@@ -37,8 +37,7 @@ Experiments with large language models on programming and mathematics showed tha
 \paragraph{LoRA in text recognition.}
 Chang and Li fine-tuned TrOCR with LoRA in the decoder and its variant, DoRA, in the encoder, and they trained at most 0.7\% of the parameters~\cite{chang2024}.
 Bhattacharyya et al.\ adapted GOT-OCR 2.0 to handwriting in four Indian languages by freezing the vision encoder and using LoRA only in the decoder~\cite{bhattacharyya2026}.
-We do the same with Surya, the largest of the models that we fine-tune (Section~\ref{sec:models-fine-tuned-recognizers}).
-% TODO(Marek): add a reference to the Surya + LoRA figure when it is ready in 6.3.
+We do the same with Surya, the largest of the models that we fine-tune (Figure~\ref{fig:surya-lora}).
 Our adapter has 5.2 million parameters, which is 0.7\% of the model, and its file takes 21\,MB instead of 1.4\,GB.
 Because of that, we could train and compare many variants on a single graphics card, for example on successive versions of the synthetic data (Section~\ref{sec:experiments-data-ablations}).
 TrOCR and PARSeq are smaller, so we trained all their weights.
