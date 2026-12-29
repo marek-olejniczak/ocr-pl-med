@@ -6,7 +6,7 @@
 \subsection{Text recognition benchmark}
 \label{sec:eval-reproducibility-recognition}
 The text recognition benchmark is built similarly to the line detection benchmark (Section~\ref{sec:eval-reproducibility-detection}).
-We used it to compare twelve OCR models from various sources under identical and controlled conditions, and later to evaluate our fine-tuned versions of some of these models.
+We used it to compare eleven OCR models from various sources under identical and controlled conditions, and later to evaluate our fine-tuned versions of some of these models.
 Figure~\ref{fig:recognition-benchmark} shows its components and the flow of data between them.
 
 \begin{figure}[htbp]
@@ -25,20 +25,19 @@ Figure~\ref{fig:recognition-benchmark} shows its components and the flow of data
     \node[ours, minimum width=34mm, below=of config] (orch) {Orchestrator\\[-1pt]{\scriptsize\color{black!65}load, predict, evaluate}};
     \node[ours, minimum width=30mm, left=14mm of config] (data) {Dataset\\[-1pt]{\scriptsize\color{black!65}line crops and transcriptions}};
 
-    % one box per container, two rows of six, centred under the orchestrator
+    % one box per container, rows of six and five, centred under the orchestrator
     \node[model, below=14mm of orch.south, xshift=-11.25mm] (parseq) {PARSeq};
     \node[model, left=3.5mm of parseq] (trocr) {TrOCR};
     \node[model, left=3.5mm of trocr] (surya) {Surya};
     \node[model, right=3.5mm of parseq] (tess) {Tesseract};
     \node[model, right=3.5mm of tess] (easy) {EasyOCR};
     \node[model, right=3.5mm of easy] (paddle) {PaddleOCR};
-    \node[model, below=3mm of surya] (rys) {RysOCR};
-    \node[model, below=3mm of trocr] (got) {GOT-OCR};
-    \node[model, below=3mm of parseq] (qwen) {Qwen2.5-VL};
-    \node[model, below=3mm of tess] (glm) {GLM-4V};
-    \node[model, below=3mm of easy] (kraken) {Kraken};
-    \node[model, below=3mm of paddle] (calamari) {Calamari};
-    \node[draw=black!50, dashed, rounded corners=2pt, inner sep=3mm, fit=(surya)(calamari),
+    \node[model, below=3mm of orch |- parseq.south] (qwen) {Qwen2.5-VL};
+    \node[model, left=3.5mm of qwen] (got) {GOT-OCR};
+    \node[model, left=3.5mm of got] (rys) {RysOCR};
+    \node[model, right=3.5mm of qwen] (kraken) {Kraken};
+    \node[model, right=3.5mm of kraken] (calamari) {Calamari};
+    \node[draw=black!50, dashed, rounded corners=2pt, inner sep=3mm, fit=(surya)(paddle)(calamari),
           label={[font=\scriptsize, anchor=south east]north east:Docker containers}] (docker) {};
 
     \node[box, below=10mm of docker.south -| orch, minimum width=34mm] (pred) {Predictions\\[-1pt]{\scriptsize\color{black!65}raw text for every line}};

@@ -16,14 +16,12 @@ Every model receives the same line crops and prepares them in its own way (Secti
 We divide the models into three groups: classical engines and line recognizers, transformer-based recognizers, and vision-language models.
 Table~\ref{tab:zero-shot-models} summarizes them, and their results are presented in Section~\ref{sec:experiments-zero-shot-ocr}.
 
-% TODO: Kraken McCATMuS i PaddleOCR latin PP-OCRv5 brakuje w wynikach benchmarku.
 \begin{table}[htbp]
   \centering
   \footnotesize
   \caption{Zero-shot models used in our comparison. Parameter counts marked with $\approx$ are estimated from the size of the weight files. The last column states whether Polish letters are covered by the model alphabet or declared by its authors.}
   \label{tab:zero-shot-models}
   \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{28mm}>{\raggedright\arraybackslash}p{45mm}rl@{}}
-    \toprule
     Model & Architecture & Weights & Parameters & Polish \\
     \midrule
     Tesseract & LSTM network & \path{pol} & --- & yes \\
@@ -31,22 +29,20 @@ Table~\ref{tab:zero-shot-models} summarizes them, and their results are presente
     PaddleOCR & SVTR with CTC & \path{latin_PP-OCRv5_mobile_rec} & $\approx$\,2.0\,M & yes \\
     Calamari & CNN and LSTM with CTC & \path{idiotikon}, five models & $\approx$\,5\,$\times$\,1.6\,M & partly \\
     Kraken & CNN and LSTM with CTC & LECTAUREP & $\approx$\,4.0\,M & partly \\
-    Kraken & CNN and LSTM with CTC & McCATMuS & $\approx$\,4.0\,M & partly \\
     \midrule
     TrOCR & Transformer encoder and decoder & \path{microsoft/trocr-base-handwritten} & 333\,M & not trained \\
     TrOCR & Transformer encoder and decoder & \path{PET3R12/trocr-base-polish-handwriting} & 334\,M & yes \\
     PARSeq & Vision transformer with autoregressive decoder & docTR \path{parseq} & $\approx$\,23.9\,M & no \\
+    PARSeq & Vision transformer with autoregressive decoder & \path{Felix92/doctr-torch-}\newline\path{parseq-multilingual-v1} & $\approx$\,24\,M & yes \\
     \midrule
     GOT-OCR 2.0 & Vision-language model & \path{ucaslcl/GOT-OCR2_0} & 580\,M & not declared \\
     Surya & Vision-language model for OCR & \path{surya-ocr} 0.17.1 & 719\,M & yes \\
     RysOCR & PaddleOCR-VL with a LoRA adapter & \path{kacperwikiel/RysOCR} & 0.96\,B & yes \\
     Qwen2.5-VL & Vision-language model & \path{Qwen2.5-VL-3B-Instruct} & 3.75\,B & not declared \\
-    GLM-4V & Vision-language model & \path{glm-4v-9b} & 13.9\,B & not declared \\
-    \bottomrule
   \end{tabular}
 \end{table}
 
-\paragraph{Classical engines and line recognizers}
+\paragraph{Classical engines and line recognizers.}
 Most models in this group follow the same scheme, in which convolutional layers extract features from the image, recurrent layers read them as a sequence, and the text is decoded with Connectionist Temporal Classification (CTC) (Section~\ref{sec:background-recognition-architectures}).
 
 Tesseract is an open-source OCR engine~\cite{smith2007}, which since version 4 recognizes text with LSTM networks.
@@ -67,12 +63,10 @@ Its alphabet contains many diacritics, so its authors recommend it for many mode
 However, it is a model for printed text, and its alphabet has neither \l{} nor \.{z}.
 
 Kraken is an OCR system developed for research in the humanities, where it is used mainly for historical documents~\cite{kiessling2019}.
-We tested two of its published models.
-The LECTAUREP model was trained on French administrative documents from the years 1742--1928~\cite{chague2022}, and we chose it as the closest one to our domain.
-McCATMuS covers printed, handwritten, and typewritten documents from the 16th to the 21st century in seven languages, but not in Polish~\cite{chague2024}.
-Neither of them has \l{} or \.{z} in its alphabet.
+We tested its LECTAUREP model, which was trained on French administrative documents from the years 1742--1928~\cite{chague2022}, because it was the closest one to our domain.
+Its alphabet has neither \l{} nor \.{z}.
 
-\paragraph{Transformer-based recognizers}
+\paragraph{Transformer-based recognizers.}
 TrOCR is an encoder-decoder model in which both parts are transformers~\cite{li2023}.
 The image encoder is initialized from BEiT and the text decoder from RoBERTa, and the model is pre-trained on synthetic images of printed text.
 We used two variants of it.
@@ -86,8 +80,9 @@ It learns an internal language model by training on different permutations of th
 We used the implementation and the weights from the docTR library~\cite{doctr}, with an input of $32 \times 128$ pixels.
 The alphabet of these weights is French, so it does not contain Polish letters.
 Moreover, the model returns at most 32 characters, while 31\% of the lines in testset v2 are longer than that.
+We also tested multilingual weights, which include Polish letters, and later used them as the starting point for fine-tuning.
 
-\paragraph{Vision-language models}
+\paragraph{Vision-language models.}
 Vision-language models (VLMs) are large models which take an image and a text as input and generate text.
 Most of them are controlled with a prompt, and they require much more memory and time than the models from the previous groups.
 
@@ -111,7 +106,3 @@ We used it with the prompt \texttt{OCR:}, which is given in its model card.
 
 Qwen2.5-VL is a multilingual model from the Qwen team~\cite{bai2025}.
 We used its smallest instruction-tuned variant, with 3 billion parameters, and the prompt \texttt{Transcribe the text.}
-
-GLM-4V-9B is built on a language model with 9 billion parameters, trained mainly on Chinese and English data~\cite{glm2024}.
-We gave it the same prompt as Qwen2.5-VL.
-% TODO: GLM-4V nie ma żadnego wyniku

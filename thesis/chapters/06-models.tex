@@ -1,13 +1,12 @@
 \chapter{Models and methods}
 \label{chap:models}
-[TODO]
-\begin{itemize}
-  \item models evaluated without additional training
-  \item line detectors used in the pipeline
-  \item recognition models that we fine-tuned
-  \item our post-correction method
-\end{itemize}
-% TODO(chapter lead, see plan.md): short chapter introduction (what and why); write when the sections are done.
+
+The pipeline from Section~\ref{sec:design-pipeline-overview} needs a model which finds text lines, a model which reads them, and a method which corrects the recognized text.
+For each of these steps, we could use a ready solution or adapt one to our data.
+In this chapter, we describe the models we compared, how we trained them, and the corrector we built ourselves.
+We start with recognition models used without any training (Section~\ref{sec:models-zero-shot-models}), because their results helped us choose the ones for fine-tuning.
+Then we describe the line detectors (Section~\ref{sec:models-line-detectors}), the three fine-tuned recognizers (Section~\ref{sec:models-fine-tuned-recognizers}), and the post-processing (Section~\ref{sec:models-post-processing}).
+The results are presented in Chapter~\ref{chap:experiments}.
 
 \input{chapters/06-models/01-zero-shot-models}
 \input{chapters/06-models/02-line-detectors}
